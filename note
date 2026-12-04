@@ -5,3 +5,11 @@ En attente: Misael(problème apt), Brunel??
 
 Installation du vm debian avec interface réussi (Mirado)
 On peut maintenant communiquer les vm de sunstone dans une autre pc physique d'un autre pas seulement le hôte
+
+
+04/12/2026
+ajout de la fiche de veille technologique OpenNebula 7.2 (Projet P03) (Misaël)
+  - État de l'art du cloud privé IaaS open source
+  - Comparatif technique : OpenNebula 7.2 vs Proxmox VE vs OpenStack
+  - Analyse des avantages/limites et justification pour notre labo (10 Go RAM, VLAN 802.1Q)
+  - Références documentaires officielles
