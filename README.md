@@ -1,406 +1,163 @@
-# Projet Cloud Privé avec OpenNebula 7.2
+# Projet Cloud privé et virtualisation avec OpenNebula 7.2
 
-## 1. Présentation du projet
+## 1. Présentation
 
-L'objectif de ce projet est de mettre en place une infrastructure de **cloud privé avec OpenNebula 7.2**, permettant de centraliser la gestion des ressources informatiques, de créer des machines virtuelles et de configurer différents réseaux virtuels depuis une interface Web.
+Ce projet P03 met en place un laboratoire de cloud privé avec **OpenNebula 7.2**, KVM/libvirt et plusieurs réseaux virtuels. L'objectif est de gérer des machines virtuelles depuis FireEdge, d'organiser leur stockage et de tester la segmentation réseau.
 
-L'infrastructure repose sur deux machines virtuelles Ubuntu Server hébergées sous VMware Workstation :
+Le laboratoire comprend deux machines virtuelles VMware :
+- **one-front** : Front-end OpenNebula et FireEdge.
+- **one-node** : hyperviseur KVM/libvirt qui héberge les VM clientes.
 
-- **one-front** : serveur Front-end chargé de l'administration du cloud.
-- **one-node** : nœud de virtualisation utilisant KVM et libvirt.
-
-Plusieurs machines virtuelles Linux sont hébergées sur le nœud KVM afin de tester les fonctionnalités de virtualisation, de stockage et de réseau d'OpenNebula.
-
-Le projet comprend également la mise en place de plusieurs réseaux virtuels, notamment un réseau NAT, un réseau isolé et un réseau VLAN 802.1Q.
-
----
+> **État du projet :** le socle OpenNebula est installé. L'installation de Linux Mint dans la VM ID 8 et la validation de bout en bout du VLAN 100 restent à terminer. Les statuts ci-dessous correspondent aux dernières observations disponibles et doivent être revérifiés avant le rendu.
 
 ## 2. Architecture du laboratoire
 
-### 2.1. Infrastructure principale
-
-| Machine | Rôle | Système | Adresse IP | RAM |
+| Machine | Rôle | Système | Adresse de gestion | Ressources |
 |---|---|---|---|---|
-| one-front | Front-end OpenNebula | Ubuntu Server 24.04 | 192.168.137.135 | 2 Go |
-| one-node | Hyperviseur KVM | Ubuntu Server 24.04 | 192.168.137.136 | 4 Go |
+| one-front | Front-end OpenNebula | Ubuntu Server 24.04 | 192.168.137.135 | 2 Go RAM |
+| one-node | Hyperviseur KVM | Ubuntu Server 24.04 | 192.168.137.136 | 4 Go RAM, 2 vCPU |
 
-Ressources du PC physique :
-- Processeur : Intel Core i5-3230M.
-- Cœurs physiques : 2.
-- Processeurs logiques : 4.
-- Mémoire vive : environ 10 Go.
+PC physique : Intel Core i5-3230M, 2 cœurs physiques / 4 processeurs logiques, environ 10 Go de RAM.
 
-### 2.2. Réseaux VMware
-
-L'infrastructure utilise deux réseaux VMware principaux :
+### Réseaux VMware
 
 | Réseau | Type | Sous-réseau | Utilisation |
 |---|---|---|---|
-| VMnet8 | NAT | 192.168.137.0/24 | Communication et administration |
-| VMnet1 | Host-only | 192.168.100.0/24 | Réseau dédié aux tests VLAN |
+| VMnet8 | NAT | 192.168.137.0/24 | Gestion et communication des serveurs |
+| VMnet1 | Host-only | 192.168.100.0/24 | Interface secondaire pour essais VLAN |
 
-Passerelle du réseau NAT VMware : `192.168.137.2`.
+Sur one-node :
+- `ens33` : interface de gestion sur VMnet8, adresse `192.168.137.136/24`. **Ne pas la modifier pendant les tests VLAN.**
+- `ens37` : seconde interface sur VMnet1, réservée aux expérimentations 802.1Q.
 
-Sur `one-node`, les interfaces réseau sont :
+Les ressources VMware sont volontairement conservées à leur niveau actuel compte tenu des limites du PC physique.
 
-| Interface | Utilisation | Adresse |
-|---|---|---|
-| ens33 | Administration / NAT | 192.168.137.136/24 |
-| ens37 | Réseau dédié aux tests VLAN | Pas d'IPv4 configurée |
+Schéma détaillé : [docs/architecture.md](docs/architecture.md).
 
-**Important :** l'interface `ens33` assure la communication avec le Front-end. L'interface `ens37` est réservée aux expérimentations VLAN.
+## 3. Composants installés
 
----
+### Front-end (one-front)
+- OpenNebula 7.2.0.
+- FireEdge.
+- OpenSSH Server.
 
-## 3. Installation des composants
+Interface Web : http://192.168.137.135:2616  
+Service OpenNebula : TCP 2633.
 
-### 3.1. Sur le serveur Front-end (one-front)
+### Nœud (one-node)
+- KVM / QEMU.
+- libvirt.
+- opennebula-node-kvm.
+- Outils réseau et de gestion des disques.
 
-Composants installés :
+La communication SSH entre l'utilisateur de service `oneadmin` du Front-end et le nœud a été configurée et testée.
 
-- `openssh-server` : permet les connexions SSH.
-- `OpenNebula 7.2` : plateforme de gestion du cloud privé.
-- `FireEdge` : interface Web d'administration.
+## 4. Cluster et stockage
 
-OpenNebula est installé depuis son dépôt officiel.
+Le cluster OpenNebula utilisé est `default`.
 
-Interface Web :
-
-`http://192.168.137.135:2616`
-
-Service OpenNebula : port `2633`.
-
-### 3.2. Sur le nœud de virtualisation (one-node)
-
-Composants installés :
-
-- `qemu-kvm` : moteur de virtualisation.
-- `libvirt-daemon-system` : service de gestion des machines virtuelles.
-- `libvirt-clients` : outils d'administration libvirt.
-- `bridge-utils` : gestion des ponts réseau.
-- `virtinst` : outils de création de machines virtuelles.
-- `qemu-system-x86` : émulation système x86.
-- `qemu-utils` : gestion des disques virtuels.
-- `opennebula-node-kvm` : intégration du nœud KVM avec OpenNebula.
-
----
-
-## 4. Configuration de l'infrastructure OpenNebula
-
-### 4.1. Configuration SSH
-
-Une communication SSH entre le Front-end et le nœud de virtualisation a été configurée avec l'utilisateur `oneadmin`.
-
-Communications vérifiées :
-- one-front vers one-node.
-- one-node vers one-front.
-
-Le fichier `/etc/hosts` a également été complété pour permettre la résolution des noms des machines.
-
-### 4.2. Ajout du nœud KVM
-
-Depuis le Front-end, le nœud a été enregistré avec :
-
-```bash
-sudo -u oneadmin onehost create 192.168.137.136 -i kvm -v kvm
-```
-
-Vérification :
-
-```bash
-sudo -u oneadmin onehost list
-```
-
-Le nœud apparaît avec l'état `ON`.
-
-### 4.3. Cluster
-
-Le cluster par défaut `default` est utilisé.
-
-Vérification :
-
-```bash
-sudo -u oneadmin onecluster show 0
-```
-
-Le nœud de virtualisation est associé au cluster.
-
-### 4.4. Datastores
-
-Trois datastores sont disponibles :
-
-| ID | Nom | Type |
+| ID datastore | Nom | Type |
 |---|---|---|
 | 0 | system | SYSTEM |
 | 1 | default | IMAGE |
 | 2 | files | FILES |
 
-Ils sont associés au cluster `default`.
-
----
-
-## 5. Configuration des réseaux virtuels
-
-Trois réseaux virtuels ont été configurés dans OpenNebula.
-
-### 5.1. Réseau NAT — Lab-NAT
-
-Ce réseau permet aux machines virtuelles d'accéder au réseau virtuel NAT.
-
-| Paramètre | Valeur |
-|---|---|
-| ID | 0 |
-| Nom | Lab-NAT |
-| Type | IPv4 |
-| VN_MAD | bridge |
-| Bridge | virbr0 |
-| Adresse réseau | 192.168.122.0 |
-| Masque | 255.255.255.0 |
-| Passerelle | 192.168.122.1 |
-| DNS | 8.8.8.8 |
-| Première adresse du pool | 192.168.122.10 |
-| Taille du pool | 40 adresses |
-
-Vérification :
+Commandes de consultation :
 
 ```bash
-sudo -u oneadmin onevnet show 0
+sudo -u oneadmin onehost list
+sudo -u oneadmin onecluster show 0
+sudo -u oneadmin onedatastore list
 ```
 
-### 5.2. Réseau isolé — Lab-ISOLATED
+## 5. Réseaux virtuels OpenNebula
 
-Un deuxième réseau virtuel a été créé pour tester la séparation des réseaux.
+| ID | Nom | Pilote | Bridge | Sous-réseau | État de validation |
+|---|---|---|---|---|---|
+| 0 | Lab-NAT | bridge | virbr0 | 192.168.122.0/24 | Tests NAT précédents réussis ; à refaire pour preuve |
+| 1 | Lab-ISOLATED | bridge | virbr1 | 192.168.123.0/24 | Configuré ; tests finaux à documenter |
+| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 prévu | 10.100.100.0/24 | VNET créé/READY ; trafic réel à valider |
 
-| Paramètre | Valeur |
-|---|---|
-| ID | 1 |
-| Nom | Lab-ISOLATED |
-| Type | IPv4 |
-| VN_MAD | bridge |
-| Bridge | virbr1 |
-| Adresse réseau | 192.168.123.0/24 |
-| Passerelle | 192.168.123.1 |
+### Lab-NAT
+- Passerelle : `192.168.122.1`.
+- DNS déclaré : `8.8.8.8`.
+- Pool : `192.168.122.10–192.168.122.49`.
 
-Vérification :
+Les essais antérieurs avec Alpine ont vérifié DHCP, ping de la passerelle, accès IP externe et résolution DNS.
 
-```bash
-sudo -u oneadmin onevnet show 1
-```
+### Lab-ISOLATED
+- Passerelle déclarée : `192.168.123.1`.
+- Pool : `192.168.123.10–192.168.123.50`.
 
-### 5.3. Réseau VLAN 100 — Lab-VLAN100
+La VM lubuntu-02 a précédemment utilisé `192.168.123.10` sur ce réseau.
 
-Un troisième réseau virtuel a été créé pour expérimenter la segmentation réseau avec le protocole IEEE 802.1Q.
+### Lab-VLAN100
+Paramètres OpenNebula connus :
+- `VN_MAD="802.1Q"`
+- `PHYDEV="ens37"`
+- `VLAN_ID="100"`
+- `BRIDGE="onebr-vlan100"`
+- Pool : `10.100.100.10–10.100.100.50`
 
-| Paramètre | Valeur |
-|---|---|
-| ID | 2 |
-| Nom | Lab-VLAN100 |
-| VN_MAD | 802.1Q |
-| Bridge prévu | onebr-vlan100 |
-| Bridge type | linux |
-| Interface physique | ens37 |
-| VLAN ID | 100 |
-| Adresse réseau | 10.100.100.0 |
-| Masque | 255.255.255.0 |
-| Première adresse du pool | 10.100.100.10 |
-| Dernière adresse du pool | 10.100.100.50 |
-| Taille du pool | 41 adresses |
+Le réseau est enregistré dans OpenNebula et a été vu à l'état `READY`. Le pilote 802.1Q est présent sur le nœud. Une création locale de sous-interface VLAN a été testée manuellement, mais **cela ne démontre pas encore le transport VLAN de bout en bout dans VMware**. Il faut attacher une VM de test au VNET 2, vérifier les interfaces/bridges réellement créés, puis tester l'adressage et le trafic.
 
-Vérification :
+Détails : [docs/reseaux.md](docs/reseaux.md).
 
-```bash
-sudo -u oneadmin onevnet show 2
-```
+## 6. Machines virtuelles clientes
 
-Le réseau apparaît avec l'état `READY`.
+| ID | Nom | OS / usage | CPU | RAM | Dernier état connu |
+|---|---|---|---:|---:|---|
+| 5 | lubuntu-01 | Ubuntu 24.04 Desktop (Cinnamon) | 1 vCPU | 2 Go | POWEROFF |
+| 7 | lubuntu-02 | VM de test Linux | 1 vCPU | 1 Go | UNDEPLOYED |
+| 8 | linuxmint-01 | Linux Mint 22.3 XFCE | 1 vCPU | 1 Go | Démarrage observé ; installation à confirmer |
 
-Le pilote 802.1Q est installé sur `one-node` dans :
+La VM 7 a été mise en état `UNDEPLOYED` pour libérer les ressources de l'hyperviseur. Sa définition et ses données doivent être conservées. La VM 5 doit également être préservée.
 
-`/var/tmp/one/vnm/802.1Q/`
+La VM Linux Mint ID 8 a été instanciée avec un disque système de 15 Go et une ISO d'installation. Il reste à confirmer que l'installation sur disque est terminée et que le système démarre sans l'ISO.
 
-Le fichier `vlan_tag_driver.rb` contient notamment la méthode `create_vlan_dev`, qui utilise les commandes Linux pour créer une interface VLAN.
+## 7. Tests réalisés et limites
 
-Exemple du mécanisme prévu :
+### Résultats antérieurs
+- Réseau NAT : tests DHCP, passerelle, connectivité IP externe et DNS réussis depuis une VM Alpine.
+- VLAN en laboratoire Linux local : tests de communication dans un même VLAN et de séparation entre VLAN différents effectués avec des bridges/espaces de noms réseau.
 
-```bash
-ip link add link ens37 name ens37.100 type vlan id 100
-ip link set ens37.100 up
-```
+### Ce qui n'est pas encore démontré
+- Linux Mint installé et utilisable de manière autonome sur son disque.
+- Connectivité finale de Linux Mint sur Lab-NAT.
+- Déploiement d'une VM OpenNebula sur Lab-VLAN100.
+- Transport 802.1Q à travers la configuration VMware.
+- Tests de connectivité et d'isolation réels entre VM OpenNebula sur les réseaux concernés.
 
-La création du bridge et de l'interface VLAN est déclenchée lors de l'activation d'une machine virtuelle utilisant ce réseau.
+Ne pas présenter un VNET en état READY ou un test de bridge local comme preuve d'un VLAN opérationnel de bout en bout.
 
-**État actuel :** le réseau est créé et configuré dans OpenNebula. Le déploiement d'une VM sur ce réseau et le transport réel des trames VLAN restent à valider.
+## 8. Documentation et outils du dépôt
 
----
+- [Architecture du laboratoire](docs/architecture.md)
+- [Guide d'installation et de déploiement](docs/installation.md)
+- [Réseaux virtuels et validation VLAN](docs/reseaux.md)
+- [Exploitation et dépannage](docs/exploitation.md)
+- [Plan de tests et preuves](docs/tests-validation.md)
+- [Rapport des actions à réaliser par l'équipe](docs/rapport-actions-utilisateur.md)
+- [Exemple de VNET VLAN 100](templates/Lab-VLAN100.net.example)
+- [Exemple de modèle Linux Mint](templates/linuxmint-01.tpl.example)
+- [Contrôles Front-end](scripts/check-front.sh)
+- [Contrôles nœud KVM](scripts/check-node.sh)
 
-## 6. Création des images et machines virtuelles
+Les scripts fournis sont des contrôles non destructifs. Les modèles sont des exemples à adapter : leurs IDs ne doivent pas être utilisés sans vérification.
 
-### 6.1. Première expérimentation : Alpine Linux
+## 9. Prochaines étapes
 
-Une première machine virtuelle Alpine Linux 3.24.2 a été installée afin de valider le fonctionnement de l'infrastructure.
+- [ ] Terminer l'installation de Linux Mint ID 8 et confirmer le démarrage sur disque.
+- [ ] Vérifier le bureau XFCE, l'adresse IP, la passerelle et le DNS de Mint.
+- [ ] Préparer une VM de test indépendante sur Lab-VLAN100.
+- [ ] Vérifier les interfaces VLAN/bridges créés au déploiement.
+- [ ] Tester l'adressage, la connectivité et l'isolation VLAN.
+- [ ] Refaire et capturer les tests NAT, SSH, services et ressources.
+- [ ] Rassembler les preuves datées.
+- [ ] Finaliser le rapport scolaire et la vidéo de démonstration selon la consigne de l'enseignant.
 
-Image utilisée :
+## 10. Conclusion
 
-`alpine-virt-3.24.2-x86_64.iso`
+Le socle du cloud privé OpenNebula 7.2 est installé : Front-end, nœud KVM, cluster, datastores et trois réseaux virtuels configurés. Des essais antérieurs ont validé le NAT et le principe de segmentation VLAN dans un environnement Linux local.
 
-Configuration réalisée :
-- Distribution : Alpine Linux 3.24.2.
-- Nom : alpine-01.
-- Interface réseau : eth0.
-- Configuration IPv4 : DHCP.
-- Disque système : vda.
-- Mode d'installation : sys.
-- Capacité du disque : environ 2 Go.
-
-L'installation sur le disque virtuel et les tests réseau ont été effectués avec succès.
-
-### 6.2. Machines virtuelles Lubuntu
-
-Deux machines virtuelles Lubuntu sont enregistrées dans OpenNebula.
-
-| ID | Nom | CPU | RAM | Dernier état observé |
-|---|---|---|---|---|
-| 5 | lubuntu-01 | 1 vCPU | 2 Go | `POWEROFF` |
-| 7 | lubuntu-02 | 1 vCPU | 1 Go | `UNDEPLOYED` |
-
-Configuration réseau connue :
-
-**lubuntu-01 (ID 5) :**
-- Réseau : Lab-NAT.
-- Adresse IP précédemment attribuée : `192.168.122.10`.
-- Bridge : `virbr0`.
-
-**lubuntu-02 (ID 7) :**
-- Réseau : Lab-NAT.
-- Adresse IP précédemment attribuée : `192.168.122.11`.
-- Réseau secondaire : Lab-ISOLATED.
-- Adresse IP secondaire : `192.168.123.10`.
-- Bridges : `virbr0` et `virbr1`.
-
-La VM `lubuntu-02` a été mise en état `UNDEPLOYED` afin de libérer les ressources de l'hyperviseur pour les essais suivants. Cette opération conserve la définition de la VM et ses données de disque ; elle ne signifie pas que la VM a été supprimée.
-
-### 6.3. Machine virtuelle Linux Mint
-
-Une troisième machine virtuelle, nommée `linuxmint-01`, a été créée à partir d'un modèle OpenNebula.
-
-| Paramètre | Valeur |
-|---|---|
-| ID de la VM | 8 |
-| Nom | linuxmint-01 |
-| Distribution | Linux Mint 22.3 XFCE |
-| CPU | 1 vCPU |
-| RAM | 1 Go |
-| Disque système | 15 Go |
-| Image ISO | Linux Mint 22.3 XFCE |
-| Réseau | Lab-NAT |
-| Adresse IP attribuée | `192.168.122.12` |
-| Port VNC configuré | `5908` |
-
-La VM a été instanciée et son démarrage a été observé sur le nœud KVM. **L'installation de Linux Mint dans le disque virtuel reste à confirmer** ; la VM ne sera considérée comme prête qu'après vérification de l'installation et de son accès au système.
----
-
-## 7. Tests réseau et isolation
-
-### 7.1. Tests du réseau NAT
-
-Les tests réalisés avec Alpine Linux ont permis de vérifier :
-
-| Test | Résultat |
-|---|---|
-| Détection de la carte réseau | Réussi |
-| Activation de eth0 | Réussi |
-| Attribution IP par DHCP | Réussi |
-| Ping vers 192.168.122.1 | Réussi |
-| Ping vers 8.8.8.8 | Réussi |
-| Résolution DNS | Réussie |
-
-### 7.2. Tests de VLAN avec Linux
-
-Un laboratoire de test indépendant a également été préparé sur `one-node` avec un bridge Linux nommé `br-vlan-test`.
-
-Des interfaces virtuelles et des espaces de noms réseau ont été utilisés pour tester :
-
-- La communication entre deux interfaces appartenant au même VLAN.
-- La séparation de deux réseaux VLAN différents.
-
-Les communications au sein du même VLAN ont fonctionné, tandis que les communications entre VLAN distincts ont été bloquées dans le test d'isolation.
-
-Ces tests valident le principe de segmentation VLAN au niveau du bridge Linux. Ils ne constituent pas encore une validation du transport VLAN entre les machines VMware.
-
----
-
-## 8. Gestion des ressources
-
-L'infrastructure est exécutée sur un ordinateur physique disposant d'environ 10 Go de RAM et d'un processeur à 2 cœurs physiques.
-
-Configuration VMware conservée :
-
-| Machine | RAM | CPU |
-|---|---|---|
-| one-front | 2 Go | Configuration actuelle |
-| one-node | 4 Go | 2 vCPU |
-
-La capacité du nœud KVM est limitée par les ressources physiques disponibles.
-
-Lors de la libération des ressources, la VM `lubuntu-02` (ID 7) a été mise en état `UNDEPLOYED`. La VM Linux Mint (ID 8) a ensuite été démarrée avec 1 vCPU et 1 Go de RAM.
-
-Les états des VM et les allocations de ressources peuvent évoluer selon les opérations de démarrage et d'arrêt. Les valeurs d'utilisation doivent donc être relevées avec `onehost show 0` et `onevm list` au moment des tests, plutôt que reprises comme des valeurs permanentes.
-
-Pour éviter une surcharge du PC physique, les ressources VMware sont conservées sans augmentation.
----
-
-## 9. État actuel du projet
-
-### Travaux réalisés
-
-- [x] Installation d'OpenNebula 7.2.
-- [x] Installation et configuration de FireEdge.
-- [x] Installation de KVM et libvirt.
-- [x] Configuration SSH entre Front-end et nœud.
-- [x] Ajout du nœud KVM dans OpenNebula.
-- [x] Configuration du cluster `default`.
-- [x] Configuration des datastores.
-- [x] Création du réseau Lab-NAT.
-- [x] Création du réseau Lab-ISOLATED.
-- [x] Création du réseau Lab-VLAN100.
-- [x] Configuration de l'interface dédiée `ens37`.
-- [x] Vérification du pilote 802.1Q.
-- [x] Installation d'une première VM Alpine Linux.
-- [x] Création de deux VM Lubuntu.
-- [x] Configuration de plusieurs interfaces réseau sur les VM.
-- [x] Mise en état `UNDEPLOYED` de la VM `lubuntu-02` (ID 7) pour libérer les ressources.
-- [x] Création et instanciation de la VM `linuxmint-01` (ID 8).
-- [x] Démarrage de la VM Linux Mint observé.
-- [x] Tests de connectivité NAT et DNS lors des expérimentations précédentes.
-- [x] Tests d'isolation avec un bridge Linux et des espaces de noms réseau.
-- [x] Vérification du pilote 802.1Q et de ses scripts de préparation et de nettoyage.
-
-### Travaux restant à réaliser
-
-- [ ] Terminer et confirmer l'installation de Linux Mint dans la VM ID 8.
-- [ ] Vérifier l'accès à Linux Mint via VNC ou un autre accès graphique.
-- [ ] Vérifier la connectivité réseau de la VM Linux Mint.
-- [ ] Connecter une VM de test au réseau Lab-VLAN100.
-- [ ] Vérifier la création de l'interface `ens37.100`.
-- [ ] Vérifier la création du bridge `onebr-vlan100`.
-- [ ] Tester l'attribution d'une adresse IP dans le réseau `10.100.100.0/24`.
-- [ ] Vérifier le transport réel des trames VLAN dans l'environnement VMware.
-- [ ] Tester la communication et l'isolation entre les réseaux virtuels.
-- [ ] Effectuer les vérifications finales de fonctionnement de l'infrastructure.
-- [ ] Réaliser les captures d'écran et rédiger le rapport final.
-
----
-
-## 10. Conclusion provisoire
-
-L'infrastructure de cloud privé basée sur OpenNebula 7.2 est installée et configurée.
-
-Le Front-end communique avec le nœud de virtualisation KVM. Le cluster, les datastores et plusieurs réseaux virtuels sont opérationnels.
-
-Deux machines virtuelles Lubuntu ont été créées et configurées avec plusieurs interfaces réseau. Une première expérimentation avec Alpine Linux a également permis de valider le fonctionnement du réseau NAT, l'attribution DHCP et la connectivité Internet.
-
-La configuration du réseau VLAN 100 avec le pilote 802.1Q a été réalisée dans OpenNebula. Les mécanismes internes du pilote ont été examinés sur le nœud KVM.
-
-La VM Linux Mint (ID 8) a été créée et démarrée ; son installation dans le disque virtuel doit encore être confirmée. La prochaine étape consiste à terminer cette installation, puis à utiliser une VM de test pour valider concrètement le réseau VLAN 100 et les mécanismes de segmentation et d'isolation réseau.
-
-**Le projet est en cours de réalisation.**
+Le projet reste en cours jusqu'à la validation de Linux Mint et du VLAN 100 de bout en bout. Les résultats finaux devront être accompagnés de captures et de commandes exécutées au moment de la recette.
