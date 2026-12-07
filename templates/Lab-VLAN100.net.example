@@ -1,0 +1,17 @@
+# Exemple pédagogique VNET VLAN 100.
+# Adapter les paramètres et vérifier les objets existants avant usage.
+
+NAME = "Lab-VLAN100"
+VN_MAD = "802.1Q"
+BRIDGE = "onebr-vlan100"
+BRIDGE_TYPE = "linux"
+PHYDEV = "ens37"
+VLAN_ID = "100"
+NETWORK_ADDRESS = "10.100.100.0"
+NETWORK_MASK = "255.255.255.0"
+
+AR = [
+    TYPE = "IP4",
+    IP = "10.100.100.10",
+    SIZE = "41"
+]
