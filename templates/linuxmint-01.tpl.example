@@ -1,0 +1,41 @@
+# Exemple pédagogique uniquement.
+# Adapter IMAGE_ID, IMAGE_UNAME et NETWORK_ID aux objets réels.
+# Ne pas importer sans vérifier les IDs et les ressources disponibles.
+
+NAME = "linuxmint-01-example"
+CPU = "1"
+VCPU = "1"
+MEMORY = "1024"
+
+FEATURES = [
+    ACPI = "yes"
+]
+
+GRAPHICS = [
+    TYPE = "VNC",
+    LISTEN = "0.0.0.0"
+]
+
+OS = [
+    ARCH = "x86_64",
+    BOOT = "disk1,disk0"
+]
+
+DISK = [
+    IMAGE_ID = "REPLACE_WITH_OS_IMAGE_ID",
+    IMAGE_UNAME = "oneadmin",
+    DEV_PREFIX = "vd",
+    TARGET = "vda"
+]
+
+DISK = [
+    IMAGE_ID = "REPLACE_WITH_ISO_IMAGE_ID",
+    IMAGE_UNAME = "oneadmin",
+    DEV_PREFIX = "sd",
+    TYPE = "CDROM",
+    TARGET = "sdb"
+]
+
+NIC = [
+    NETWORK_ID = "0"
+]
