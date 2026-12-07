@@ -256,31 +256,47 @@ L'installation sur le disque virtuel et les tests réseau ont été effectués a
 
 ### 6.2. Machines virtuelles Lubuntu
 
-Deux machines virtuelles sont actuellement enregistrées dans OpenNebula.
+Deux machines virtuelles Lubuntu sont enregistrées dans OpenNebula.
 
-| ID | Nom | Système | CPU | RAM |
+| ID | Nom | CPU | RAM | Dernier état observé |
 |---|---|---|---|---|
-| 5 | lubuntu-01 | Lubuntu | 1 vCPU | 2 Go |
-| 7 | lubuntu-02 | Lubuntu | 1 vCPU | 1 Go |
+| 5 | lubuntu-01 | 1 vCPU | 2 Go | `POWEROFF` |
+| 7 | lubuntu-02 | 1 vCPU | 1 Go | `UNDEPLOYED` |
 
-Configuration réseau :
+Configuration réseau connue :
 
-**lubuntu-01 :**
+**lubuntu-01 (ID 5) :**
 - Réseau : Lab-NAT.
-- Adresse IP : `192.168.122.10`.
+- Adresse IP précédemment attribuée : `192.168.122.10`.
 - Bridge : `virbr0`.
 
-**lubuntu-02 :**
+**lubuntu-02 (ID 7) :**
 - Réseau : Lab-NAT.
-- Adresse IP : `192.168.122.11`.
+- Adresse IP précédemment attribuée : `192.168.122.11`.
 - Réseau secondaire : Lab-ISOLATED.
 - Adresse IP secondaire : `192.168.123.10`.
 - Bridges : `virbr0` et `virbr1`.
 
-Les deux machines ont été démarrées et leur configuration réseau a été vérifiée.
+La VM `lubuntu-02` a été mise en état `UNDEPLOYED` afin de libérer les ressources de l'hyperviseur pour les essais suivants. Cette opération conserve la définition de la VM et ses données de disque ; elle ne signifie pas que la VM a été supprimée.
 
-Elles ont ensuite été arrêtées temporairement afin de libérer les ressources pour les prochaines expérimentations.
+### 6.3. Machine virtuelle Linux Mint
 
+Une troisième machine virtuelle, nommée `linuxmint-01`, a été créée à partir d'un modèle OpenNebula.
+
+| Paramètre | Valeur |
+|---|---|
+| ID de la VM | 8 |
+| Nom | linuxmint-01 |
+| Distribution | Linux Mint 22.3 XFCE |
+| CPU | 1 vCPU |
+| RAM | 1 Go |
+| Disque système | 15 Go |
+| Image ISO | Linux Mint 22.3 XFCE |
+| Réseau | Lab-NAT |
+| Adresse IP attribuée | `192.168.122.12` |
+| Port VNC configuré | `5908` |
+
+La VM a été instanciée et son démarrage a été observé sur le nœud KVM. **L'installation de Linux Mint dans le disque virtuel reste à confirmer** ; la VM ne sera considérée comme prête qu'après vérification de l'installation et de son accès au système.
 ---
 
 ## 7. Tests réseau et isolation
@@ -326,13 +342,11 @@ Configuration VMware conservée :
 
 La capacité du nœud KVM est limitée par les ressources physiques disponibles.
 
-Avant l'arrêt temporaire des deux machines Lubuntu, OpenNebula affichait :
+Lors de la libération des ressources, la VM `lubuntu-02` (ID 7) a été mise en état `UNDEPLOYED`. La VM Linux Mint (ID 8) a ensuite été démarrée avec 1 vCPU et 1 Go de RAM.
 
-- CPU alloué : 200 / 200 (100 %).
-- RAM allouée : 3 Go / 3,8 Go (79 %).
+Les états des VM et les allocations de ressources peuvent évoluer selon les opérations de démarrage et d'arrêt. Les valeurs d'utilisation doivent donc être relevées avec `onehost show 0` et `onevm list` au moment des tests, plutôt que reprises comme des valeurs permanentes.
 
 Pour éviter une surcharge du PC physique, les ressources VMware sont conservées sans augmentation.
-
 ---
 
 ## 9. État actuel du projet
@@ -354,15 +368,18 @@ Pour éviter une surcharge du PC physique, les ressources VMware sont conservée
 - [x] Installation d'une première VM Alpine Linux.
 - [x] Création de deux VM Lubuntu.
 - [x] Configuration de plusieurs interfaces réseau sur les VM.
-- [x] Tests de connectivité NAT et DNS.
+- [x] Mise en état `UNDEPLOYED` de la VM `lubuntu-02` (ID 7) pour libérer les ressources.
+- [x] Création et instanciation de la VM `linuxmint-01` (ID 8).
+- [x] Démarrage de la VM Linux Mint observé.
+- [x] Tests de connectivité NAT et DNS lors des expérimentations précédentes.
 - [x] Tests d'isolation avec un bridge Linux et des espaces de noms réseau.
-- [x] Vérification des scripts de préparation et de nettoyage du pilote VLAN.
+- [x] Vérification du pilote 802.1Q et de ses scripts de préparation et de nettoyage.
 
 ### Travaux restant à réaliser
 
-- [ ] Vérifier que les VM Lubuntu sont bien arrêtées et que les ressources ont été libérées.
-- [ ] Préparer une troisième VM de test.
-- [ ] Tester une distribution Linux Mint (ISO Cinnamon actuellement envisagée ; édition Xfce à privilégier pour économiser les ressources).
+- [ ] Terminer et confirmer l'installation de Linux Mint dans la VM ID 8.
+- [ ] Vérifier l'accès à Linux Mint via VNC ou un autre accès graphique.
+- [ ] Vérifier la connectivité réseau de la VM Linux Mint.
 - [ ] Connecter une VM de test au réseau Lab-VLAN100.
 - [ ] Vérifier la création de l'interface `ens37.100`.
 - [ ] Vérifier la création du bridge `onebr-vlan100`.
@@ -384,6 +401,6 @@ Deux machines virtuelles Lubuntu ont été créées et configurées avec plusieu
 
 La configuration du réseau VLAN 100 avec le pilote 802.1Q a été réalisée dans OpenNebula. Les mécanismes internes du pilote ont été examinés sur le nœud KVM.
 
-La prochaine étape consiste à déployer une troisième machine virtuelle Linux Mint pour tester concrètement le réseau VLAN 100, puis à terminer les tests de segmentation et d'isolation réseau.
+La VM Linux Mint (ID 8) a été créée et démarrée ; son installation dans le disque virtuel doit encore être confirmée. La prochaine étape consiste à terminer cette installation, puis à utiliser une VM de test pour valider concrètement le réseau VLAN 100 et les mécanismes de segmentation et d'isolation réseau.
 
 **Le projet est en cours de réalisation.**
