@@ -1,0 +1,43 @@
+# Secrets et authentification
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+*_rsa
+*_ed25519
+id_rsa
+id_ed25519
+.one/
+.env
+.env.*
+
+# Images et disques de VM
+*.iso
+*.qcow2
+*.qcow
+*.vdi
+*.vmdk
+*.vhd
+*.vhdx
+*.img
+*.raw
+
+# Sauvegardes et archives volumineuses
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+*.bak
+*.dump
+
+# Captures et fichiers temporaires locaux
+preuves/
+evidence/
+captures/
+*.log
+*.tmp
+*.swp
+.DS_Store
+Thumbs.db
