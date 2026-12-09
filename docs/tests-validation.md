@@ -1,106 +1,113 @@
-# Plan de tests et preuves
+# Tests, résultats et preuves
 
-## 1. État de validation connu
+Date de mise à jour : 9 décembre 2026.
 
-| Domaine | État connu | Action à faire pour le rendu |
+## 1. Matrice d'état
+
+| Domaine | Résultat observé | Statut |
 |---|---|---|
-| OpenNebula Front-end | Installé | Capture version et services |
-| FireEdge | Configuré, port 2616 | Capture de connexion navigateur |
-| Nœud KVM | Ajouté au cluster | Capture onehost list/show |
-| SSH oneadmin | Configuré et testé | Refaire un test daté |
-| Datastores | IDs 0, 1, 2 présents | Capture onedatastore list |
-| Lab-NAT | Configuré, tests précédents réussis | Refaire DHCP, passerelle, DNS |
-| Lab-ISOLATED | Configuré | Tester accès et isolation |
-| VLAN 100 | VNET créé, READY observé | Déployer VM et tester le trafic |
-| Linux Mint | VM ID 8 créée et démarrée | Terminer l'installation et tester |
-| Sauvegarde | Procédure à documenter | Décrire et prouver un backup contrôlé |
+| OpenNebula Front-end 7.2 | Version 7.2.0 utilisée | Validé |
+| FireEdge | Interface configurée sur TCP 2616 | Configuré |
+| Nœud KVM | one-node MONITORED dans OpenNebula | Validé |
+| Datastores | IDs 0, 1, 2 présents | Validé |
+| VNET Lab-NAT | READY ; ping passerelle, IP externe et DNS depuis Mint réussis | Validé, persistance à vérifier |
+| VNET Lab-ISOLATED | READY | Configuré ; tests finaux à refaire |
+| VNET Lab-VLAN100 | READY ; bridge, sous-interface et NIC VM visibles | Validé entre VM et nœud |
+| Linux Mint VM8 | RUNNING ; réseau et SSH testés | Validé pour les fonctions testées |
+| SSH Windows → Mint via one-node | Session ouverte avec ProxyJump | Validé |
+| Persistance NAT après redémarrage | Non démontrée ; virbr0 a été supprimé/recréé | À finaliser |
+| VLAN jusqu'à un trunk externe | Non démontré | Hors validation actuelle |
+| Rapport et vidéo finaux | À préparer | À faire |
 
-## 2. T1 — État des services
+## 2. Inventaire VM au dernier relevé
 
-Sur one-front :
+Sortie `onevm list` du 9 décembre 2026 :
 
-~~~bash
-sudo -u oneadmin onehost list
-sudo -u oneadmin onecluster show 0
-sudo -u oneadmin onedatastore list
-sudo -u oneadmin onevnet list
-~~~
+| ID | Nom | État | CPU | RAM |
+|---:|---|---|---:|---:|
+| 8 | linuxmint-01 | RUNNING | 1 | 1024 Mo |
+| 7 | lubuntu-02 | UNDEPLOYED | 1 | 1024 Mo |
+| 5 | lubuntu-01 | POWEROFF | 1 | 2 Go |
 
-Critères : hôte disponible, cluster et datastores visibles, VNET attendus présents.
+VM5 et VM7 sont à préserver. Ne pas les supprimer ou modifier sans autorisation.
 
-## 3. T2 — Linux Mint ID 8
+## 3. Ressources au dernier relevé
 
-- [ ] Installation terminée sur le disque virtuel.
-- [ ] La VM redémarre sans dépendre de l'ISO.
-- [ ] Écran de connexion et bureau XFCE accessibles.
-- [ ] Adresse IP obtenue sur Lab-NAT.
-- [ ] Passerelle joignable.
-- [ ] Résolution DNS fonctionnelle.
+Sur one-node, OpenNebula indiquait :
+- RAM totale : 3,8 Go ; allouée : 3 Go.
+- CPU total : 200 ; alloué : 200 (100 %).
+- Datastore système : environ 17,8 Go libres.
 
-Preuves : onevm show 8, capture du bureau, ip -br address, ip route et résultats ping/DNS.
+Ne pas lancer d'instanciation supplémentaire avant une nouvelle mesure et une libération autorisée des ressources.
 
-## 4. T3 — NAT
+## 4. Tests réseau observés
 
-Depuis une VM :
+### NAT depuis Linux Mint
 
-~~~bash
-ip -br address
-ip route
+Les commandes suivantes ont été exécutées avec succès :
+```bash
 ping -c 4 192.168.122.1
 ping -c 4 8.8.8.8
-getent hosts example.com
-~~~
+ping -c 4 google.com
+```
 
-Un ping externe bloqué peut être lié au filtrage ICMP. Compléter par une vérification DNS ou HTTP si nécessaire.
+Résultat rapporté : tous les paquets reçus. Cela valide la passerelle, la connectivité IP externe et la résolution DNS au moment du test.
 
-## 5. T4 — Réseau isolé
+### VLAN100 entre Mint et one-node
 
-Utiliser deux VM de test non critiques. Vérifier la communication attendue sur le segment isolé et l'absence de communication vers les réseaux non autorisés. Documenter routes et pare-feu.
+Observations sur one-node :
+```bash
+ip -br link show onebr-vlan100
+ip -br link show ens37.100
+bridge link show master onebr-vlan100
+```
 
-## 6. T5 — VLAN 100
+Résultat : bridge et interface VLAN UP ; `ens37.100` et `one-8-1` en état forwarding sur `onebr-vlan100`.
 
-Suivre reseaux.md. Ne cocher le test que si une VM attachée à Lab-VLAN100 communique réellement sur le réseau attendu et si les preuves d'interface, d'adressage et de trafic sont conservées.
+Tests de ping :
+- one-node → `10.100.100.10` : 4/4 reçus ;
+- Linux Mint → `10.100.100.1` : 4/4 reçus.
 
-## 7. T6 — Ressources
+L'adresse `10.100.100.1/24` avait été ajoutée manuellement au bridge pour ce test. Le test valide le chemin VM ↔ bridge/nœud, pas le transport VLAN vers un équipement externe.
 
-Sur one-node :
+### SSH vers Mint
 
-~~~bash
-free -h
-df -h
-virsh -c qemu:///system list --all
-~~~
+Connexion réussie depuis Windows via le bastion one-node :
+```powershell
+ssh -J mirado@192.168.137.136 mirado@10.100.100.10
+```
 
-Sur one-front :
+## 5. Vérifications encore nécessaires
 
-~~~bash
-sudo -u oneadmin onehost show 0
-sudo -u oneadmin onevm list
-~~~
+- [ ] Confirmer que Mint démarre depuis son disque sans dépendre de l'ISO.
+- [ ] Vérifier l'adresse NAT déclarée par OpenNebula (.12) par rapport à l'adresse DHCP observée dans Mint (.120).
+- [ ] Corriger la cause de suppression de `virbr0` et valider la persistance après redémarrage.
+- [ ] Refaire un test Lab-ISOLATED documenté.
+- [ ] Démontrer l'isolation entre réseaux avec des VM de test, si les ressources le permettent.
+- [ ] Ne déclarer un trunk externe VLAN que si un équipement/chemin externe transporte effectivement les tags 802.1Q.
+- [ ] Capturer FireEdge, inventaire, réseaux, interfaces, pings et ressources avec date et légende.
+- [ ] Préparer le rapport et la vidéo selon la consigne de l'enseignant.
 
-Conserver les mesures avec leur date. Ne pas présenter une ancienne mesure comme un état permanent.
+## 6. Convention de preuves
 
-## 8. Convention de nommage des preuves
+Captures locales à placer dans `preuves/` (ce dossier est ignoré par Git) :
+- `01-fireedge.png`
+- `02-onehost.png`
+- `03-datastores.png`
+- `04-vnets.png`
+- `05-vm-list.png`
+- `06-mint-desktop.png`
+- `07-nat-ping.png`
+- `08-vlan-bridge.png`
+- `09-vlan-ping.png`
+- `10-ssh-proxyjump.png`
+- `11-resource-usage.png`
 
-Créer localement un dossier preuves/ :
-- 01-fireedge.png
-- 02-onehost-list.png
-- 03-datastores.png
-- 04-vnets.png
-- 05-vm-linuxmint.png
-- 06-linuxmint-desktop.png
-- 07-nat-tests.png
-- 08-vlan-interfaces.png
-- 09-vlan-connectivity.png
-- 10-resource-usage.png
+Pour chaque capture, noter la date, la machine et ce qu'elle démontre.
 
-Pour chaque preuve, noter date, machine et légende.
+## 7. Règle de rédaction
 
-## 9. Règle de validation
-
-- **Réalisé** : test exécuté avec résultat observé.
-- **Configuré** : objet ou paramètre créé, sans preuve de fonctionnement complet.
-- **À valider** : test non réalisé ou résultat incomplet.
-- **Bloqué** : dépendance ou problème identifié.
-
-Ne pas cocher un test sur la seule présence d'un objet dans l'interface OpenNebula.
+- **Validé** : résultat réellement observé.
+- **Configuré** : objet présent, fonctionnement complet non démontré.
+- **À finaliser** : correctif ou test restant.
+- **Non démontré** : ne pas conclure au-delà des preuves disponibles.
