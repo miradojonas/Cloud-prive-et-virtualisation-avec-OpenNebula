@@ -2,162 +2,120 @@
 
 ## 1. Présentation
 
-Ce projet P03 met en place un laboratoire de cloud privé avec **OpenNebula 7.2**, KVM/libvirt et plusieurs réseaux virtuels. L'objectif est de gérer des machines virtuelles depuis FireEdge, d'organiser leur stockage et de tester la segmentation réseau.
+Projet P03 (L2 RSI – Cloud/virtualisation, ESTI) : mise en place d'un laboratoire de cloud privé IaaS avec **OpenNebula 7.2**, FireEdge, KVM/libvirt et des réseaux virtuels.
 
-Le laboratoire comprend deux machines virtuelles VMware :
-- **one-front** : Front-end OpenNebula et FireEdge.
-- **one-node** : hyperviseur KVM/libvirt qui héberge les VM clientes.
+Le dépôt documente l'installation, l'architecture, les réseaux, l'exploitation, les tests et les limites constatées. Il décrit l'état réel du laboratoire au 9 décembre 2026 ; les tests non réalisés ne sont pas présentés comme validés.
 
-> **État du projet :** le socle OpenNebula est installé. L'installation de Linux Mint dans la VM ID 8 et la validation de bout en bout du VLAN 100 restent à terminer. Les statuts ci-dessous correspondent aux dernières observations disponibles et doivent être revérifiés avant le rendu.
+## 2. Architecture
 
-## 2. Architecture du laboratoire
-
-| Machine | Rôle | Système | Adresse de gestion | Ressources |
+| Machine | Rôle | OS | Adresse de gestion | Ressources VMware |
 |---|---|---|---|---|
-| one-front | Front-end OpenNebula | Ubuntu Server 24.04 | 192.168.137.135 | 2 Go RAM |
-| one-node | Hyperviseur KVM | Ubuntu Server 24.04 | 192.168.137.136 | 4 Go RAM, 2 vCPU |
+| one-front | Front-end OpenNebula / FireEdge | Ubuntu Server 24.04 | 192.168.137.135 | 2 Go RAM |
+| one-node | Hyperviseur KVM/libvirt | Ubuntu Server 24.04 | 192.168.137.136 | 4 Go RAM, 2 vCPU |
 
-PC physique : Intel Core i5-3230M, 2 cœurs physiques / 4 processeurs logiques, environ 10 Go de RAM.
+Hôte physique : Intel Core i5-3230M, 2 cœurs physiques / 4 processeurs logiques. Les ressources VMware sont volontairement maintenues à leur niveau actuel.
 
-### Réseaux VMware
+- `ens33` sur one-node : gestion via VMware NAT, `192.168.137.136/24`. Ne pas modifier pendant les essais VLAN.
+- `ens37` : seconde interface VMware Host-only, utilisée pour l'expérimentation 802.1Q.
+- FireEdge : `http://192.168.137.135:2616`.
 
-| Réseau | Type | Sous-réseau | Utilisation |
-|---|---|---|---|
-| VMnet8 | NAT | 192.168.137.0/24 | Gestion et communication des serveurs |
-| VMnet1 | Host-only | 192.168.100.0/24 | Interface secondaire pour essais VLAN |
+## 3. Composants
 
-Sur one-node :
-- `ens33` : interface de gestion sur VMnet8, adresse `192.168.137.136/24`. **Ne pas la modifier pendant les tests VLAN.**
-- `ens37` : seconde interface sur VMnet1, réservée aux expérimentations 802.1Q.
+- OpenNebula 7.2.0 et FireEdge sur one-front.
+- KVM/QEMU, libvirt et pilote OpenNebula KVM sur one-node.
+- Datastores OpenNebula : ID 0 `system`, ID 1 `default`, ID 2 `files`.
+- Accès SSH au nœud et accès SSH à la VM Linux Mint testés.
 
-Les ressources VMware sont volontairement conservées à leur niveau actuel compte tenu des limites du PC physique.
+## 4. Réseaux OpenNebula
 
-Schéma détaillé : [docs/architecture.md](docs/architecture.md).
-
-## 3. Composants installés
-
-### Front-end (one-front)
-- OpenNebula 7.2.0.
-- FireEdge.
-- OpenSSH Server.
-
-Interface Web : http://192.168.137.135:2616  
-Service OpenNebula : TCP 2633.
-
-### Nœud (one-node)
-- KVM / QEMU.
-- libvirt.
-- opennebula-node-kvm.
-- Outils réseau et de gestion des disques.
-
-La communication SSH entre l'utilisateur de service `oneadmin` du Front-end et le nœud a été configurée et testée.
-
-## 4. Cluster et stockage
-
-Le cluster OpenNebula utilisé est `default`.
-
-| ID datastore | Nom | Type |
-|---|---|---|
-| 0 | system | SYSTEM |
-| 1 | default | IMAGE |
-| 2 | files | FILES |
-
-Commandes de consultation :
-
-```bash
-sudo -u oneadmin onehost list
-sudo -u oneadmin onecluster show 0
-sudo -u oneadmin onedatastore list
-```
-
-## 5. Réseaux virtuels OpenNebula
-
-| ID | Nom | Pilote | Bridge | Sous-réseau | État de validation |
-|---|---|---|---|---|---|
-| 0 | Lab-NAT | bridge | virbr0 | 192.168.122.0/24 | Tests NAT précédents réussis ; à refaire pour preuve |
-| 1 | Lab-ISOLATED | bridge | virbr1 | 192.168.123.0/24 | Configuré ; tests finaux à documenter |
-| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 prévu | 10.100.100.0/24 | VNET créé/READY ; trafic réel à valider |
+| ID | Nom | Pilote | Bridge | Sous-réseau | État constaté |
+|---:|---|---|---|---|---|
+| 0 | Lab-NAT | bridge | virbr0 | 192.168.122.0/24 | NAT et accès Internet testés depuis Mint |
+| 1 | Lab-ISOLATED | bridge | virbr1 | 192.168.123.0/24 | VNET READY ; ancienne VM de test sur ce réseau |
+| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 | 10.100.100.0/24 | VM8 reliée au bridge ; ping VM↔nœud réussi |
 
 ### Lab-NAT
-- Passerelle : `192.168.122.1`.
-- DNS déclaré : `8.8.8.8`.
-- Pool : `192.168.122.10–192.168.122.49`.
 
-Les essais antérieurs avec Alpine ont vérifié DHCP, ping de la passerelle, accès IP externe et résolution DNS.
+Passerelle `192.168.122.1`, DNS déclaré `8.8.8.8`, pool OpenNebula `192.168.122.10–192.168.122.49`. Depuis Linux Mint, les tests vers la passerelle, `8.8.8.8` et un nom DNS ont réussi. Le réseau libvirt `default` est marqué pour démarrage automatique.
+
+**Point de vigilance :** le bridge `virbr0` a déjà été supprimé/recréé pendant le dépannage. L'adresse de passerelle a été restaurée et le NAT fonctionne actuellement, mais la cause de cette suppression et la persistance après redémarrage restent à sécuriser.
 
 ### Lab-ISOLATED
-- Passerelle déclarée : `192.168.123.1`.
-- Pool : `192.168.123.10–192.168.123.50`.
 
-La VM lubuntu-02 a précédemment utilisé `192.168.123.10` sur ce réseau.
+Réseau `192.168.123.0/24`, bridge `virbr1`, passerelle déclarée `192.168.123.1`. La VM7 a précédemment utilisé `192.168.123.10`.
 
 ### Lab-VLAN100
-Paramètres OpenNebula connus :
-- `VN_MAD="802.1Q"`
-- `PHYDEV="ens37"`
-- `VLAN_ID="100"`
-- `BRIDGE="onebr-vlan100"`
-- Pool : `10.100.100.10–10.100.100.50`
 
-Le réseau est enregistré dans OpenNebula et a été vu à l'état `READY`. Le pilote 802.1Q est présent sur le nœud. Une création locale de sous-interface VLAN a été testée manuellement, mais **cela ne démontre pas encore le transport VLAN de bout en bout dans VMware**. Il faut attacher une VM de test au VNET 2, vérifier les interfaces/bridges réellement créés, puis tester l'adressage et le trafic.
+Paramètres : `VN_MAD=802.1Q`, `PHYDEV=ens37`, `VLAN_ID=100`, bridge `onebr-vlan100`, réseau `10.100.100.0/24`, pool `.10–.50`.
+
+Validation observée le 9 décembre 2026 :
+- VNET 2 en état READY.
+- Interface `ens37.100` UP.
+- Bridge `onebr-vlan100` UP.
+- Interfaces `ens37.100` et `one-8-1` en état forwarding sur le bridge.
+- VM8 Linux Mint configurée en `10.100.100.10/24`.
+- Ping entre one-node et la VM Mint, puis entre Mint et l'adresse de test `10.100.100.1` du bridge, réussi.
+
+**Limite :** l'adresse `10.100.100.1` a été ajoutée manuellement au bridge pour le test. Le transport des tags 802.1Q au-delà du nœud, notamment à travers VMware vers un équipement ou un autre hôte, n'a pas été démontré. Ne pas présenter ce test comme une validation d'un trunk physique.
 
 Détails : [docs/reseaux.md](docs/reseaux.md).
 
-## 6. Machines virtuelles clientes
+## 5. Machines virtuelles
 
-| ID | Nom | OS / usage | CPU | RAM | Dernier état connu |
-|---|---|---|---:|---:|---|
-| 5 | lubuntu-01 | Ubuntu 24.04 Desktop (Cinnamon) | 1 vCPU | 2 Go | POWEROFF |
+| ID | Nom | Système / usage | CPU | RAM | État au dernier relevé |
+|---:|---|---|---:|---:|---|
+| 5 | lubuntu-01 | Ubuntu 24.04 Desktop | 1 vCPU | 2 Go | POWEROFF |
 | 7 | lubuntu-02 | VM de test Linux | 1 vCPU | 1 Go | UNDEPLOYED |
-| 8 | linuxmint-01 | Linux Mint 22.3 XFCE | 1 vCPU | 1 Go | Démarrage observé ; installation à confirmer |
+| 8 | linuxmint-01 | Linux Mint 22.3 XFCE | 1 vCPU | 1 Go | RUNNING |
 
-La VM 7 a été mise en état `UNDEPLOYED` pour libérer les ressources de l'hyperviseur. Sa définition et ses données doivent être conservées. La VM 5 doit également être préservée.
+VM7 a été mise en état UNDEPLOYED pour libérer des ressources ; sa définition, son disque et son snapshot doivent être préservés. VM5 doit également être préservée. Ne pas supprimer ni modifier ces VM sans autorisation.
 
-La VM Linux Mint ID 8 a été instanciée avec un disque système de 15 Go et une ISO d'installation. Il reste à confirmer que l'installation sur disque est terminée et que le système démarre sans l'ISO.
+Linux Mint ID 8 possède deux interfaces OpenNebula : Lab-NAT et Lab-VLAN100. L'accès SSH depuis Windows via le nœud comme bastion a été testé avec succès.
 
-## 7. Tests réalisés et limites
+## 6. Capacité et précautions
 
-### Résultats antérieurs
-- Réseau NAT : tests DHCP, passerelle, connectivité IP externe et DNS réussis depuis une VM Alpine.
-- VLAN en laboratoire Linux local : tests de communication dans un même VLAN et de séparation entre VLAN différents effectués avec des bridges/espaces de noms réseau.
+Dernier relevé OpenNebula du 9 décembre 2026 :
+- mémoire allouée : 3 Go sur 3,8 Go ;
+- CPU alloué : 200/200 ;
+- datastore système : environ 17,8 Go libres.
 
-### Ce qui n'est pas encore démontré
-- Linux Mint installé et utilisable de manière autonome sur son disque.
-- Connectivité finale de Linux Mint sur Lab-NAT.
-- Déploiement d'une VM OpenNebula sur Lab-VLAN100.
-- Transport 802.1Q à travers la configuration VMware.
-- Tests de connectivité et d'isolation réels entre VM OpenNebula sur les réseaux concernés.
+La capacité CPU est entièrement réservée selon OpenNebula. Ne pas créer de VM supplémentaire ni augmenter les ressources VMware avant une nouvelle mesure et une décision explicite.
 
-Ne pas présenter un VNET en état READY ou un test de bridge local comme preuve d'un VLAN opérationnel de bout en bout.
+## 7. Contenu du dépôt
 
-## 8. Documentation et outils du dépôt
-
-- [Architecture du laboratoire](docs/architecture.md)
-- [Guide d'installation et de déploiement](docs/installation.md)
-- [Réseaux virtuels et validation VLAN](docs/reseaux.md)
+- [Architecture](docs/architecture.md)
+- [Installation](docs/installation.md)
+- [Réseaux et VLAN](docs/reseaux.md)
 - [Exploitation et dépannage](docs/exploitation.md)
-- [Plan de tests et preuves](docs/tests-validation.md)
-- [Rapport des actions à réaliser par l'équipe](docs/rapport-actions-utilisateur.md)
-- [Exemple de VNET VLAN 100](templates/Lab-VLAN100.net.example)
+- [Tests et preuves](docs/tests-validation.md)
+- [Rapport de suivi et actions restantes](docs/rapport-actions-utilisateur.md)
+- [Exemple de VNET VLAN100](templates/Lab-VLAN100.net.example)
 - [Exemple de modèle Linux Mint](templates/linuxmint-01.tpl.example)
-- [Contrôles Front-end](scripts/check-front.sh)
-- [Contrôles nœud KVM](scripts/check-node.sh)
+- [Contrôles du Front-end](scripts/check-front.sh)
+- [Contrôles du nœud KVM](scripts/check-node.sh)
 
-Les scripts fournis sont des contrôles non destructifs. Les modèles sont des exemples à adapter : leurs IDs ne doivent pas être utilisés sans vérification.
+Les scripts sont des contrôles en lecture seule. Les modèles sont des exemples : adapter et vérifier les IDs avant toute utilisation.
 
-## 9. Prochaines étapes
+## 8. État d'avancement
 
-- [ ] Terminer l'installation de Linux Mint ID 8 et confirmer le démarrage sur disque.
-- [ ] Vérifier le bureau XFCE, l'adresse IP, la passerelle et le DNS de Mint.
-- [ ] Préparer une VM de test indépendante sur Lab-VLAN100.
-- [ ] Vérifier les interfaces VLAN/bridges créés au déploiement.
-- [ ] Tester l'adressage, la connectivité et l'isolation VLAN.
-- [ ] Refaire et capturer les tests NAT, SSH, services et ressources.
-- [ ] Rassembler les preuves datées.
-- [ ] Finaliser le rapport scolaire et la vidéo de démonstration selon la consigne de l'enseignant.
+### Validé
+- Front-end OpenNebula 7.2 et nœud KVM enregistrés.
+- Trois VNET présents et en état READY au dernier relevé.
+- Linux Mint démarre et accède à Internet.
+- Communication VM8 ↔ bridge VLAN100 ↔ nœud testée.
+- Accès SSH à Linux Mint depuis Windows via `ssh -J` testé.
+- VM5 et VM7 toujours présentes.
+
+### À finaliser
+- Corriger durablement la cause de suppression/recréation de `virbr0` et vérifier la persistance du NAT après redémarrage.
+- Vérifier l'écart entre l'adresse NAT déclarée par OpenNebula pour VM8 (`192.168.122.12`) et l'adresse DHCP observée dans Mint (`192.168.122.120`).
+- Démontrer ou documenter explicitement la limite du transport VLAN à travers VMware ; le test VM↔nœud seul ne prouve pas un trunk physique.
+- Refaire les captures datées, finaliser le rapport scolaire et préparer la vidéo demandée par l'enseignant.
+
+## 9. Sécurité et fichiers à ne pas publier
+
+Ne jamais versionner les mots de passe, clés privées, fichiers d'authentification, secrets, ISO, disques virtuels, sauvegardes de VM ou configurations contenant des identifiants. Le fichier `.gitignore` couvre les extensions et dossiers courants.
 
 ## 10. Conclusion
 
-Le socle du cloud privé OpenNebula 7.2 est installé : Front-end, nœud KVM, cluster, datastores et trois réseaux virtuels configurés. Des essais antérieurs ont validé le NAT et le principe de segmentation VLAN dans un environnement Linux local.
-
-Le projet reste en cours jusqu'à la validation de Linux Mint et du VLAN 100 de bout en bout. Les résultats finaux devront être accompagnés de captures et de commandes exécutées au moment de la recette.
+Le socle du cloud privé est opérationnel et les principaux réseaux sont configurés. Linux Mint, l'accès Internet, l'accès SSH et le segment VLAN entre la VM et le nœud ont été testés. La persistance du NAT et la portée réelle du VLAN dans l'environnement VMware restent des points à terminer avant de déclarer le P03 complètement validé.
