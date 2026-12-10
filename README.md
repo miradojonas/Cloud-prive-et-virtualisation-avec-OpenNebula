@@ -68,6 +68,8 @@ Le test valide le chemin **VM Mint ↔ bridge/nœud KVM** sur le VLAN 100. Il ne
 - [Exploitation et dépannage](docs/exploitation.md)
 - [Tests, résultats et preuves](docs/tests-validation.md)
 - [Rapport de suivi et actions restantes](docs/rapport-actions-utilisateur.md)
+- [Guide de démonstration et captures à préparer](docs/guide-demonstration.md)
+- [Politique de sécurité](SECURITY.md)
 
 ## Arborescence
 
