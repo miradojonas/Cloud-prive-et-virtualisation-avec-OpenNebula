@@ -38,7 +38,7 @@ Les ressources VMware ont été conservées. La capacité du nœud est limitée 
 |---:|---|---|---|---|---|
 | 0 | Lab-NAT | bridge | virbr0 | 192.168.122.0/24 | Passerelle, Internet et DNS testés depuis Mint |
 | 1 | Lab-ISOLATED | bridge | virbr1 | 192.168.123.0/24 | Configuré ; test final isolé à documenter |
-| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 | 10.100.100.0/24 | Ping Mint ↔ bridge KVM réussi |
+| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 | 10.100.100.0/24 | Ping Mint ↔ bridge et accès Windows par routage IP validés |
 
 ### Validation après arrêt complet du PC — 10 décembre 2026
 
@@ -51,7 +51,7 @@ Après arrêt complet puis redémarrage de l'ordinateur :
 - le ping Mint vers `10.100.100.1` a réussi (4/4) ;
 - l'accès SSH depuis Windows via `one-node` comme bastion a été testé.
 
-Le test valide le chemin **VM Mint ↔ bridge/nœud KVM** sur le VLAN 100. Il ne prouve pas le transport du VLAN au-delà du nœud vers un commutateur physique ou un autre hôte.
+Le test valide le chemin **VM Mint ↔ bridge/nœud KVM** sur le VLAN 100. Le 10 décembre, Windows a également joint `one-node` (`192.168.100.10`), la passerelle VLAN (`10.100.100.1`) et Mint (`10.100.100.10`) par routage IP, avec 4/4 réponses à chaque ping. Une capture `tcpdump` a observé des trames `802.1Q`, VLAN 100, sur `ens37`. Les routes Windows/Mint et le transfert IP ont été enregistrés pour persister, mais leur persistance après un nouveau redémarrage n'a pas encore été retestée. Ces résultats ne prouvent pas que VMware transmet les trames taguées jusqu'à l'adaptateur Windows : le trunk 802.1Q jusqu'à Windows reste non démontré.
 
 ### Réserves techniques encore ouvertes
 
@@ -65,6 +65,7 @@ Le test valide le chemin **VM Mint ↔ bridge/nœud KVM** sur le VLAN 100. Il ne
 - [Architecture du laboratoire](docs/architecture.md)
 - [Guide d'installation et de déploiement](docs/installation.md)
 - [Réseaux virtuels et VLAN](docs/reseaux.md)
+- [Accès Windows et persistance du routage](docs/persistance-reseau.md)
 - [Exploitation et dépannage](docs/exploitation.md)
 - [Tests, résultats et preuves](docs/tests-validation.md)
 - [Rapport de suivi et actions restantes](docs/rapport-actions-utilisateur.md)
@@ -82,9 +83,11 @@ Le test valide le chemin **VM Mint ↔ bridge/nœud KVM** sur le VLAN 100. Il ne
 │   ├── architecture.md
 │   ├── installation.md
 │   ├── reseaux.md
+│   ├── persistance-reseau.md
 │   ├── exploitation.md
 │   ├── tests-validation.md
-│   └── rapport-actions-utilisateur.md
+│   ├── rapport-actions-utilisateur.md
+│   └── guide-demonstration.md
 ├── scripts/
 │   ├── check-front.sh
 │   └── check-node.sh
@@ -121,9 +124,10 @@ Le dépôt technique est documenté, mais la clôture scolaire complète exige e
 - captures d'écran réelles, datées et légendées (FireEdge, inventaire, VM Mint, réseaux, pings, services systemd, SSH et ressources) ;
 - test Lab-ISOLATED documenté ;
 - clarification de l'écart d'adressage NAT et analyse de l'incident `virbr0` ;
-- test d'un trunk VLAN externe si l'enseignant le demande et si le matériel le permet ;
+- validation de la persistance des routes après le prochain redémarrage complet ;
+- test d'un trunk VLAN 802.1Q jusqu'à Windows si l'enseignant le demande et si VMware/le pilote le permettent ;
 - rapport scolaire final conforme au canevas de l'enseignant et vidéo de démonstration.
 
 ## Conclusion
 
-Au 10 décembre 2026, le socle OpenNebula 7.2/KVM, la VM Linux Mint, le NAT/Internet/DNS, SSH et la communication locale VLAN 100 entre la VM et le nœud KVM ont été testés après un arrêt complet du PC. Les limites et livrables restants sont explicitement listés : le projet ne présente donc pas comme réalisés les tests ou preuves qui n'ont pas encore été fournis.
+Au 10 décembre 2026, le socle OpenNebula 7.2/KVM, la VM Linux Mint, le NAT/Internet/DNS, SSH, le VLAN 100 local et l'accès IP depuis Windows par routage ont été testés. Les trames 802.1Q VLAN 100 ont été observées sur `ens37`. Les routes ont été enregistrées pour persister, mais leur survie au prochain redémarrage reste à vérifier. Le trunk jusqu'à l'adaptateur Windows n'est pas démontré. Les captures réelles et les autres réserves sont listées dans la documentation.
