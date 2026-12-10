@@ -3,122 +3,104 @@
 **Projet :** P03 — Cloud privé et virtualisation avec OpenNebula  
 **Formation :** L2 RSI — Cloud/virtualisation, ESTI  
 **Dépôt :** Cloud-prive-et-virtualisation-avec-OpenNebula  
-**Mise à jour :** 9 décembre 2026  
-**Nature :** état d'avancement et plan de clôture ; ce document n'est pas encore le rapport scolaire final.
+**Mise à jour :** 10 décembre 2026  
+**Nature :** rapport de suivi technique et liste des livrables scolaires restants.
 
 ## 1. Résumé exécutif
 
-Le socle du laboratoire est en place : Front-end OpenNebula 7.2, FireEdge, nœud KVM/libvirt, datastores et trois réseaux virtuels. La VM Linux Mint ID 8 démarre, accède à Internet et est joignable en SSH depuis Windows via one-node.
+Le laboratoire comporte un Front-end OpenNebula 7.2 avec FireEdge, un hyperviseur KVM/libvirt et trois réseaux virtuels. Linux Mint 22.3 XFCE (VM8) démarre et a été testé après arrêt complet puis redémarrage de l'ordinateur.
 
-Le VLAN 100 est désormais validé **entre la VM Mint et le bridge/nœud KVM** : le ping de Mint vers 10.100.100.1 a réussi avec 4 paquets reçus. Deux services systemd ont été activés pour mettre ens37 UP au démarrage et réappliquer l'adresse IPv4 du bridge lorsqu'il existe.
+Les tests réalisés après ce redémarrage confirment :
+- le démarrage de VM8 et l'état RUNNING ;
+- le fonctionnement du NAT, l'accès IP externe et la résolution DNS (4/4 réponses aux tests) ;
+- le fonctionnement du segment VLAN 100 entre Mint (`10.100.100.10/24`) et le bridge KVM (`10.100.100.1/24`), ping 4/4 ;
+- les deux services systemd de persistance VLAN actifs ;
+- l'accès SSH à Mint depuis Windows via one-node comme bastion, déjà testé.
 
-Deux limites importantes restent à traiter :
-1. virbr0 a été supprimé puis recréé lors d'un dépannage. Le NAT fonctionne à nouveau, mais la cause de cette suppression doit être identifiée et corrigée.
-2. Le test VLAN local ne démontre pas le transport des tags 802.1Q au-delà du nœud, à travers VMware vers un trunk externe.
+La validation VLAN concerne uniquement le chemin **VM ↔ bridge/nœud KVM**. Elle ne démontre pas un trunk VLAN externe.
 
-## 2. État des composants
+## 2. État des machines virtuelles au 10 décembre
 
-| Élément | État au dernier relevé |
+| ID | Nom | État | CPU | RAM | Consigne |
+|---:|---|---|---:|---:|---|
+| 8 | linuxmint-01 | RUNNING | 1 | 1 Go | VM de validation/démonstration |
+| 7 | lubuntu-02 | UNDEPLOYED | 1 | 1 Go | Préserver définition, disque et snapshot |
+| 5 | lubuntu-01 | POWEROFF | 1 | 2 Go | Préserver |
+
+Aucune de ces VM ne doit être supprimée. VM5 et VM7 ne doivent pas être modifiées sans autorisation explicite.
+
+## 3. État des composants
+
+| Élément | État |
 |---|---|
 | one-front | Ubuntu Server 24.04, 2 Go, 192.168.137.135 |
 | one-node | Ubuntu Server 24.04, 4 Go, 2 vCPU, 192.168.137.136 |
 | OpenNebula | 7.2.0 |
 | FireEdge | TCP 2616 |
 | KVM/libvirt | Hôte enregistré et monitoré |
-| Datastores | IDs 0, 1, 2 |
-| Lab-NAT | Connectivité passerelle, Internet et DNS testée |
-| Lab-ISOLATED | VNET configuré ; tests finaux à refaire |
-| Lab-VLAN100 | VM8 ↔ bridge/nœud testé, ping 4/4 |
-| ens37-up.service | Activé pour mettre ens37 UP au démarrage |
-| onebr-vlan100-address.service | Activé pour réappliquer 10.100.100.1/24 au bridge |
-| VM5 lubuntu-01 | POWEROFF ; à préserver |
-| VM7 lubuntu-02 | UNDEPLOYED ; à préserver |
-| VM8 linuxmint-01 | RUNNING ; accès Internet, VLAN local et SSH testés |
+| Datastores | IDs 0, 1 et 2 |
+| Lab-NAT | Passerelle, Internet et DNS testés après redémarrage |
+| Lab-ISOLATED | VNET configuré ; test final à consigner |
+| Lab-VLAN100 | Ping VM8 ↔ bridge KVM réussi après redémarrage |
+| ens37-up.service | active (exited) après redémarrage |
+| onebr-vlan100-address.service | active (running) après redémarrage |
 
-## 3. Ressources
+## 4. Ressources et contraintes
 
-Dernier relevé OpenNebula :
-- mémoire totale : environ 3,8 Go ; mémoire allouée : 3 Go ;
-- CPU total : 200 ; CPU alloué : 200/200 ;
-- datastore système : environ 17,8 Go libres au dernier relevé.
+Dernier relevé disponible d'OpenNebula sur one-node : environ 3 Go de RAM alloués sur 3,8 Go et 200/200 unités CPU allouées. Le laboratoire est donc proche de sa capacité CPU déclarée.
 
-Conserver les ressources VMware actuelles. Ne pas créer d'autre VM sans nouvelle mesure et ne pas modifier VM5 ou VM7 sans accord explicite. Préserver la définition, le disque et le snapshot de VM7.
+Conserver les ressources VMware actuelles. Ne pas augmenter la RAM et ne pas démarrer d'autres VM sans nouvelle mesure. Ne pas toucher à VM5 ni VM7 sans accord.
 
-## 4. Travail réalisé
+## 5. Travail réalisé
 
 - Installation du Front-end OpenNebula 7.2 et FireEdge.
-- Installation et rattachement du nœud KVM.
+- Installation et rattachement du nœud KVM/libvirt.
 - Mise en place des datastores system/default/files.
 - Création des VNET Lab-NAT, Lab-ISOLATED et Lab-VLAN100.
-- Installation et démarrage de Linux Mint 22.3 XFCE dans VM8.
-- Restauration de la passerelle NAT et tests ping passerelle, IP externe et DNS réussis.
-- Activation de l'autostart du réseau libvirt default ; après redémarrage contrôlé, le réseau était actif et virbr0 avait 192.168.122.1/24.
-- Configuration de la NIC VLAN de Mint à 10.100.100.10/24.
-- Vérification du bridge VLAN et des ports en forwarding.
-- Ping entre Mint et le bridge/nœud sur VLAN100 : 4/4 reçus.
-- Activation de ens37-up.service et onebr-vlan100-address.service.
-- Connexion SSH depuis Windows vers Mint via one-node comme bastion.
+- Installation de Linux Mint 22.3 XFCE dans VM8.
+- Configuration de deux interfaces réseau pour Mint : NAT et VLAN100.
+- Configuration des services systemd pour activer ens37 et réappliquer l'adresse du bridge VLAN.
+- Après arrêt complet du PC : vérification de l'état actif des deux services, de ens37 UP et du démarrage de VM8.
+- Après redémarrage : tests ping vers la passerelle NAT, une IP externe, un nom DNS et le bridge VLAN, tous avec 4/4 réponses.
+- Accès SSH depuis Windows via one-node comme bastion testé.
 
-## 5. Actions techniques restantes
+## 6. Réserves techniques
 
-### Priorité 1 — Stabiliser le NAT
+### 6.1. Incident antérieur sur virbr0
 
-1. Examiner les journaux et la configuration OpenNebula pour identifier quel composant a supprimé virbr0.
-2. Corriger la source de suppression sans interrompre les VM ni modifier ens33.
-3. Effectuer un redémarrage contrôlé et vérifier virbr0, 192.168.122.1/24 et le réseau libvirt default.
-4. Clarifier l'écart entre l'adresse NIC NAT déclarée par OpenNebula pour VM8 (192.168.122.12) et le bail DHCP observé dans Mint (192.168.122.120).
+Les journaux ont montré qu'un processus exécuté sous oneadmin avait supprimé `virbr0` lors d'un incident antérieur. Le réseau libvirt default est désormais actif, persistant et en autostart ; le NAT fonctionne après le redémarrage complet. La cause de la suppression n'a toutefois pas encore été identifiée et corrigée.
 
-### Priorité 2 — Confirmer la persistance VLAN
+### 6.2. Écart d'adressage NAT de VM8
 
-1. Effectuer un redémarrage contrôlé de one-node après l'activation des services systemd.
-2. Vérifier que ens37 passe automatiquement UP.
-3. Démarrer VM8 et vérifier que le bridge onebr-vlan100 reçoit 10.100.100.1/24.
-4. Refaire le ping Mint → 10.100.100.1.
-5. Si le projet exige un trunk externe, tester un chemin qui transporte réellement le VLAN 100. Si aucun équipement externe n'est disponible, indiquer clairement que seule la communication VM↔nœud est validée.
+OpenNebula affiche `192.168.122.12` pour la NIC NAT, tandis que le système Mint a reçu le bail DHCP `192.168.122.120`. La connectivité NAT fonctionne, mais il faut examiner la configuration réseau et le bail DHCP avant de déclarer l'adressage parfaitement cohérent.
 
-### Priorité 3 — Constituer les preuves
+### 6.3. Portée du VLAN
 
-- Captures FireEdge et inventaire des VM.
-- Sorties onehost show, onevnet list et onedatastore list.
-- Capture du bureau Mint, des adresses IP et des tests Internet.
-- Capture des interfaces ens37.100, onebr-vlan100, one-8-1 et résultats ping.
-- Capture de l'état des services systemd.
-- Capture de la session SSH ProxyJump.
-- Relevé daté des ressources.
+Le ping 4/4 entre Mint et `10.100.100.1` valide le segment local VM↔bridge/nœud KVM. Aucun résultat ne démontre le transport du VLAN 100 vers un commutateur physique ou un autre hôte. Si le projet exige un trunk externe, un test supplémentaire avec un chemin compatible est nécessaire.
 
-## 6. Livrables scolaires à préparer
+## 7. Actions restantes
 
-1. Rapport technique final : architecture, installation, configuration, résultats, limites et conclusion.
-2. Fiche de veille technologique P03 conforme à la consigne de l'enseignant.
-3. Dépôt GitHub : README, guides, scripts non destructifs, modèles d'exemple et preuves non sensibles.
-4. Vidéo courte de démonstration : FireEdge, VM Linux Mint, réseaux et tests réellement validés.
-5. Vérification de la liste exacte des livrables exigés par l'enseignant.
+### Techniques
+- [ ] Identifier la cause de suppression de `virbr0` et appliquer un correctif durable.
+- [ ] Clarifier l'écart entre `192.168.122.12` dans OpenNebula et `192.168.122.120` dans Mint.
+- [ ] Réaliser et documenter un test du réseau Lab-ISOLATED.
+- [ ] Tester le trunk VLAN externe si les exigences pédagogiques le demandent et si le matériel le permet ; sinon conserver explicitement la limite dans le rapport.
 
-## 7. Actions manuelles de l'équipe
+### Preuves et livrables scolaires
+- [ ] Captures FireEdge, inventaire VM, hôte KVM et datastores.
+- [ ] Captures des interfaces et adresses Mint après redémarrage.
+- [ ] Captures des tests NAT, DNS et VLAN.
+- [ ] Captures des deux services systemd.
+- [ ] Capture de la session SSH ProxyJump.
+- [ ] Capture des ressources CPU/RAM.
+- [ ] Rapport scolaire final conforme au canevas de l'enseignant.
+- [ ] Vidéo de démonstration courte.
+- [ ] Vérification du barème et de la liste exacte des livrables de l'ESTI.
 
-- Réaliser les manipulations sur les deux serveurs et dans FireEdge.
-- Fournir les captures d'écran réelles et datées.
-- Effectuer le redémarrage contrôlé et confirmer les résultats.
-- Réaliser la démonstration vidéo.
-- Vérifier la conformité au barème et aux consignes de l'ESTI.
+## 8. Actions manuelles de l'équipe
 
-Les documents et scripts peuvent être préparés et mis à jour à distance, mais une capture, une manipulation graphique ou un test matériel doit être réalisé et observé dans le laboratoire.
-
-## 8. Critères de clôture
-
-- [x] Front-end et nœud KVM opérationnels au dernier relevé.
-- [x] Trois VNET configurés.
-- [x] Linux Mint VM8 active et accès Internet testé.
-- [x] Accès SSH à Mint testé.
-- [x] Communication VM8 ↔ bridge/nœud VLAN100 testée.
-- [x] Services systemd de démarrage ens37 et d'adressage du bridge activés.
-- [ ] Persistance VLAN confirmée après un redémarrage complet post-configuration.
-- [ ] Cause de suppression de virbr0 identifiée et corrigée.
-- [ ] Écart d'adressage NAT VM8 clarifié.
-- [ ] Portée du VLAN externe validée ou explicitement limitée dans le rapport.
-- [ ] Preuves datées rassemblées.
-- [ ] Rapport final et vidéo prêts.
+Les fichiers de documentation et les scripts de contrôle peuvent être préparés dans le dépôt. En revanche, l'équipe doit encore réaliser et fournir les captures réelles, le test Lab-ISOLATED, les éventuels essais de trunk externe, la vidéo et la validation de conformité aux consignes de l'enseignant.
 
 ## 9. Conclusion
 
-Le laboratoire OpenNebula est largement construit. Les tests NAT, DNS, SSH et la communication locale VLAN entre la VM Mint et le nœud KVM ont réussi. Les services systemd nécessaires à la persistance de ens37 et de l'adresse du bridge VLAN sont configurés. Le P03 ne doit toutefois être déclaré entièrement terminé qu'après le redémarrage de validation, la stabilisation du NAT, la clarification de l'adressage et la remise des preuves et livrables scolaires.
+Au 10 décembre 2026, le socle OpenNebula 7.2/KVM, la VM Linux Mint, le NAT/Internet/DNS, SSH et la communication VLAN locale entre la VM et le nœud KVM ont été testés après arrêt complet du PC. Les états des VM et des services persistants ont également été confirmés. Le dépôt décrit ces résultats sans surestimer la portée du VLAN. La clôture scolaire complète reste conditionnée aux preuves visuelles, au test Lab-ISOLATED, aux clarifications techniques et aux livrables demandés par l'enseignant.
