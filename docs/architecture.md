@@ -47,14 +47,14 @@ Sur one-node, `ens33` porte `192.168.137.136/24` et assure la communication avec
 | Réseau VMware | Type | Utilisation |
 |---|---|---|
 | VMnet8 | NAT | Gestion des serveurs VMware |
-| VMnet1 | Host-only | Interface secondaire utilisée pour l'expérimentation VLAN |
+| VMnet1 | Host-only, `192.168.100.0/24` | Lien Host-only entre Windows (`192.168.100.2`) et `ens37` sur one-node |
 
 | Interface one-node | Configuration | Rôle |
 |---|---|---|
 | ens33 | 192.168.137.136/24 | Gestion Front-end/nœud |
-| ens37 | Pas d'IPv4 | Interface parent VLAN 802.1Q |
+| ens37 | `192.168.100.10/24` | Lien Host-only VMnet1 et interface parent VLAN 802.1Q |
 
-Le service `ens37-up.service` active `ens37` au démarrage. Après arrêt complet puis redémarrage du PC, le service était actif (exited) et `ens37` était UP.
+Le service `ens37-up.service` active `ens37` et applique `192.168.100.10/24` au démarrage. Après arrêt complet puis redémarrage du PC, le service était actif (exited) et `ens37` était UP. Le transfert IPv4 est configuré de façon persistante via `/etc/sysctl.d/99-opennebula-routing.conf` (`net.ipv4.ip_forward=1`).
 
 ## 5. Réseaux virtuels OpenNebula
 
@@ -101,7 +101,7 @@ Deux services systemd sont actifs après redémarrage complet :
 - `ens37-up.service` : active l'interface parent au démarrage ;
 - `onebr-vlan100-address.service` : surveille l'apparition du bridge et réapplique son adresse IPv4.
 
-Le ping Mint vers `10.100.100.1` a réussi avec 4/4 réponses après le redémarrage complet. Ce test valide uniquement la communication VM↔bridge/nœud KVM ; le trunk VLAN externe n'est pas démontré.
+Le ping Mint vers `10.100.100.1` a réussi avec 4/4 réponses après le redémarrage complet. Le 10 décembre, Windows (`192.168.100.2`) a également pingé `one-node` (`192.168.100.10`), la passerelle VLAN (`10.100.100.1`) et Mint (`10.100.100.10`) avec 4/4 réponses par routage IP. Une capture `tcpdump` a confirmé des trames 802.1Q VLAN 100 sur `ens37`. Les routes Windows et Mint ont été enregistrées comme persistantes, mais leur restauration au prochain redémarrage reste à vérifier. Ce routage ne prouve pas un trunk jusqu'à l'adaptateur VMnet1 de Windows ; cette réception de trames taguées n'a pas été capturée.
 
 ## 6. Machines virtuelles clientes
 
