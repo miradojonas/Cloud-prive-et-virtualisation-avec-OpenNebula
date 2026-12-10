@@ -17,7 +17,7 @@ Les tests réalisés après ce redémarrage confirment :
 - les deux services systemd de persistance VLAN actifs ;
 - l'accès SSH à Mint depuis Windows via one-node comme bastion, déjà testé.
 
-La validation VLAN concerne uniquement le chemin **VM ↔ bridge/nœud KVM**. Elle ne démontre pas un trunk VLAN externe.
+Le ping local valide le chemin **VM ↔ bridge/nœud KVM**. Le 10 décembre, Windows a aussi atteint one-node, la passerelle VLAN et Mint par routage IP (4/4 réponses chacun), et `tcpdump` a montré des trames 802.1Q VLAN 100 sur `ens37`. Cela ne démontre pas la réception de trames taguées sur l'adaptateur Windows : le trunk jusqu'à Windows reste non démontré.
 
 ## 2. État des machines virtuelles au 10 décembre
 
@@ -41,7 +41,7 @@ Aucune de ces VM ne doit être supprimée. VM5 et VM7 ne doivent pas être modif
 | Datastores | IDs 0, 1 et 2 |
 | Lab-NAT | Passerelle, Internet et DNS testés après redémarrage |
 | Lab-ISOLATED | VNET configuré ; test final à consigner |
-| Lab-VLAN100 | Ping VM8 ↔ bridge KVM réussi après redémarrage |
+| Lab-VLAN100 | Ping VM8 ↔ bridge KVM réussi après redémarrage ; accès IP depuis Windows par routage validé |
 | ens37-up.service | active (exited) après redémarrage |
 | onebr-vlan100-address.service | active (running) après redémarrage |
 
@@ -59,7 +59,12 @@ Conserver les ressources VMware actuelles. Ne pas augmenter la RAM et ne pas dé
 - Création des VNET Lab-NAT, Lab-ISOLATED et Lab-VLAN100.
 - Installation de Linux Mint 22.3 XFCE dans VM8.
 - Configuration de deux interfaces réseau pour Mint : NAT et VLAN100.
-- Configuration des services systemd pour activer ens37 et réappliquer l'adresse du bridge VLAN.
+- Configuration des services systemd pour activer `ens37`, lui attribuer `192.168.100.10/24` et réappliquer l'adresse du bridge VLAN.
+- Activation persistante du transfert IPv4 sur one-node (`net.ipv4.ip_forward=1`).
+- Enregistrement de la route Windows vers `10.100.100.0/24` avec `route -p`.
+- Enregistrement de la route retour Windows dans le profil NetworkManager `VLAN100` de Mint.
+- Tests Windows vers `192.168.100.10`, `10.100.100.1` et `10.100.100.10` : 4/4 réponses à chaque ping.
+- Capture `tcpdump` confirmant les trames `802.1Q`, VLAN 100, sur `ens37`.
 - Après arrêt complet du PC : vérification de l'état actif des deux services, de ens37 UP et du démarrage de VM8.
 - Après redémarrage : tests ping vers la passerelle NAT, une IP externe, un nom DNS et le bridge VLAN, tous avec 4/4 réponses.
 - Accès SSH depuis Windows via one-node comme bastion testé.
@@ -74,9 +79,11 @@ Les journaux ont montré qu'un processus exécuté sous oneadmin avait supprimé
 
 OpenNebula affiche `192.168.122.12` pour la NIC NAT, tandis que le système Mint a reçu le bail DHCP `192.168.122.120`. La connectivité NAT fonctionne, mais il faut examiner la configuration réseau et le bail DHCP avant de déclarer l'adressage parfaitement cohérent.
 
-### 6.3. Portée du VLAN
+### 6.3. Portée du VLAN et accès Windows
 
-Le ping 4/4 entre Mint et `10.100.100.1` valide le segment local VM↔bridge/nœud KVM. Aucun résultat ne démontre le transport du VLAN 100 vers un commutateur physique ou un autre hôte. Si le projet exige un trunk externe, un test supplémentaire avec un chemin compatible est nécessaire.
+Les pings depuis Windows vers la passerelle VLAN et Mint fonctionnent par routage IP à travers `one-node`. `tcpdump` a observé des trames taguées VLAN 100 sur `ens37`. En revanche, aucune capture sur l'adaptateur VMnet1 de Windows n'a été réalisée (Wireshark absent). Il est donc exact de conclure que le VLAN 100 est opérationnel sur le nœud et accessible depuis Windows par routage ; il n'est pas exact d'affirmer que le trunk 802.1Q est transmis jusqu'à Windows.
+
+Les routes Windows et Mint, ainsi que le transfert IP, ont été enregistrés comme persistants le 10 décembre 2026. La restauration effective de ces routes après un prochain redémarrage reste à vérifier.
 
 ## 7. Actions restantes
 
@@ -84,12 +91,15 @@ Le ping 4/4 entre Mint et `10.100.100.1` valide le segment local VM↔bridge/nœ
 - [ ] Identifier la cause de suppression de `virbr0` et appliquer un correctif durable.
 - [ ] Clarifier l'écart entre `192.168.122.12` dans OpenNebula et `192.168.122.120` dans Mint.
 - [ ] Réaliser et documenter un test du réseau Lab-ISOLATED.
-- [ ] Tester le trunk VLAN externe si les exigences pédagogiques le demandent et si le matériel le permet ; sinon conserver explicitement la limite dans le rapport.
+- [ ] Vérifier après redémarrage la restauration des routes persistantes Windows et Mint.
+- [ ] Tester la réception de trames VLAN 100 sur VMnet1 côté Windows si le trunk externe est exigé et si VMware/le pilote le permettent ; sinon conserver explicitement cette limite dans le rapport.
 
 ### Preuves et livrables scolaires
 - [ ] Captures FireEdge, inventaire VM, hôte KVM et datastores.
 - [ ] Captures des interfaces et adresses Mint après redémarrage.
-- [ ] Captures des tests NAT, DNS et VLAN.
+- [ ] Captures des tests NAT, DNS et VLAN, ainsi que des pings Windows vers one-node, la passerelle VLAN et Mint.
+- [ ] Capture `tcpdump` des trames 802.1Q VLAN 100 sur `ens37`.
+- [ ] Capture des routes persistantes Windows et Mint.
 - [ ] Captures des deux services systemd.
 - [ ] Capture de la session SSH ProxyJump.
 - [ ] Capture des ressources CPU/RAM.
