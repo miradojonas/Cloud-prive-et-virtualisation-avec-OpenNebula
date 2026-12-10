@@ -1,27 +1,27 @@
 # Tests, résultats et preuves
 
-**Date de mise à jour : 9 décembre 2026**
+**Dernière validation : 10 décembre 2026 — après arrêt complet puis redémarrage du PC.**
 
 ## 1. Matrice de validation
 
-| Domaine | Résultat observé | Statut |
+| Domaine | Résultat | Statut |
 |---|---|---|
 | OpenNebula Front-end | Version 7.2.0 | Validé |
-| FireEdge | Interface configurée sur TCP 2616 | Configuré |
-| Nœud KVM | one-node enregistré et monitoré | Validé |
+| Hôte KVM | one-node enregistré ; hôte ON | Validé |
 | Datastores | IDs 0, 1 et 2 présents | Validé |
-| Lab-NAT | Ping passerelle, IP externe et DNS depuis Mint réussis | Validé au moment du test |
-| Lab-ISOLATED | VNET configuré | Tests finaux à refaire |
-| Lab-VLAN100 | VM8 ↔ bridge/nœud ; ping 4/4 après service systemd | Validé localement |
-| Linux Mint VM8 | Démarrage, accès Internet et interface VLAN configurés | Validé pour les fonctions testées |
-| SSH Windows → Mint via one-node | Session ouverte avec ProxyJump | Validé |
-| Activation automatique de ens37 | ens37-up.service activé | Configuré ; redémarrage à confirmer |
-| Adresse automatique du bridge VLAN | onebr-vlan100-address.service activé ; 10.100.100.1/24 visible | Configuré et test ping réussi |
-| NAT après redémarrage | virbr0 et réseau libvirt default présents après redémarrage contrôlé | Fonctionnel ; cause d'une suppression antérieure à corriger |
-| VLAN jusqu'à un trunk externe | Aucun test externe concluant | Non démontré |
-| Rapport et vidéo finaux | À préparer | À faire |
+| VM8 Linux Mint | RUNNING après redémarrage complet | Validé |
+| VM5 / VM7 | POWEROFF / UNDEPLOYED ; conservées | État confirmé |
+| Lab-NAT | Ping passerelle, IP externe et DNS 4/4 | Validé |
+| DNS | google.com résolu et ping 4/4 | Validé |
+| Lab-VLAN100 | Mint 10.100.100.10 ↔ bridge 10.100.100.1, ping 4/4 | Validé localement |
+| ens37-up.service | active (exited) après redémarrage | Validé |
+| onebr-vlan100-address.service | active (running) après redémarrage | Validé |
+| SSH Windows → Mint via one-node | Connexion ProxyJump déjà testée | Validé |
+| Lab-ISOLATED | VNET configuré ; test final non documenté | À compléter |
+| Trunk VLAN externe | Aucun test externe concluant | Non démontré |
+| Rapport scolaire et vidéo | Non fournis dans le dépôt | À faire |
 
-## 2. Inventaire des VM au dernier relevé
+## 2. État des VM au 10 décembre 2026
 
 | ID | Nom | État | CPU | RAM |
 |---:|---|---|---:|---:|
@@ -31,96 +31,73 @@
 
 VM5 et VM7 doivent être préservées. Ne pas les supprimer ou modifier sans autorisation explicite.
 
-## 3. Ressources au dernier relevé
+## 3. Tests après arrêt complet du PC
 
-Sur one-node, OpenNebula indiquait :
-- RAM totale : environ 3,8 Go ; allouée : 3 Go.
-- CPU total : 200 ; alloué : 200 (100 %).
-- Datastore système : environ 17,8 Go libres selon le dernier relevé disponible.
+### Services persistants sur one-node
 
-Éviter toute nouvelle VM avant une nouvelle mesure. Ne pas augmenter les ressources VMware.
+Après redémarrage complet :
+- `ens37-up.service` était `active (exited)`, avec exécution réussie ;
+- `onebr-vlan100-address.service` était `active (running)` ;
+- `ens37` était UP.
 
-## 4. Tests réseau réalisés
+Le service d'adressage surveille l'existence du bridge `onebr-vlan100` et lui réapplique `10.100.100.1/24` lorsqu'il apparaît.
 
-### NAT depuis Linux Mint
+### NAT et DNS depuis Linux Mint
 
 Commandes exécutées avec succès :
 
-~~~bash
+```bash
 ping -c 4 192.168.122.1
 ping -c 4 8.8.8.8
 ping -c 4 google.com
-~~~
+```
 
-Tous les paquets ont été reçus lors des tests. Cela valide la passerelle, la connectivité IP externe et la résolution DNS au moment de l'essai.
+Les trois tests ont reçu 4/4 réponses. Le NAT, la connectivité IP externe et la résolution DNS fonctionnaient après le redémarrage complet.
 
-Après le redémarrage contrôlé de one-node, le réseau libvirt default était actif, persistant et en autostart ; virbr0 possédait 192.168.122.1/24.
+### VLAN 100 depuis Linux Mint
 
-**Réserve :** les journaux avaient montré la suppression de virbr0 par un processus oneadmin. La cause n'est pas encore identifiée. OpenNebula affiche aussi 192.168.122.12 pour la NIC0 de VM8 alors qu'un bail DHCP 192.168.122.120 a été observé dans Mint.
+Adresses confirmées :
+- VM8 Linux Mint : `10.100.100.10/24` sur l'interface VLAN ;
+- bridge/nœud KVM : `10.100.100.1/24` sur `onebr-vlan100`.
 
-### VLAN100 entre Mint et one-node
+Commande et résultat :
+```bash
+ping -c 4 10.100.100.1
+# 4 paquets reçus, 0 % de perte
+```
 
-Sur one-node, onebr-vlan100 et ens37.100 ont été observés UP. Les ports ens37.100 et one-8-1 ont été observés en forwarding sur le bridge.
+Après le redémarrage, le profil NetworkManager VLAN de Mint a dû être rattaché au nom d'interface actuel `enp4s0` (le nom précédent était `enp9s0`). Le profil est ensuite monté avec succès.
 
-Adresses utilisées :
-- one-node / bridge : 10.100.100.1/24 ;
-- Linux Mint VM8 : 10.100.100.10/24.
+**Portée :** ce test valide le chemin VM Mint ↔ bridge/nœud KVM. Il ne démontre pas le transport du VLAN 100 au-delà du nœud, vers un commutateur physique ou un autre hôte.
 
-Résultats :
-- one-node vers 10.100.100.10 : 4/4 reçus lors du test précédent ;
-- Mint vers 10.100.100.1 après activation de la surveillance systemd : 4/4 reçus.
+## 4. Réserves techniques
 
-L'adresse 10.100.100.1 est appliquée par le service onebr-vlan100-address.service. Ce résultat valide le chemin VM ↔ bridge/nœud KVM. Il ne prouve pas le transport du VLAN vers un équipement externe ou un trunk physique.
+- Les journaux ont montré une suppression antérieure de `virbr0` par un processus exécuté sous `oneadmin`. Le NAT fonctionne après redémarrage, mais la cause de l'incident reste à identifier.
+- OpenNebula affiche `192.168.122.12` pour la NIC NAT de VM8 ; Mint a reçu le bail DHCP `192.168.122.120`. Cet écart doit être expliqué avant de figer l'adressage.
+- Lab-ISOLATED est configuré, mais son test final n'est pas encore consigné.
+- Le trunk VLAN externe reste non démontré.
 
-### Persistance systemd du VLAN
+## 5. Ressources et précautions
 
-Sur one-node, les unités suivantes ont été créées et activées :
-- ens37-up.service : activation de l'interface ens37 au démarrage ;
-- onebr-vlan100-address.service : vérification périodique du bridge et réapplication de 10.100.100.1/24.
+Dernier relevé disponible sur one-node : environ 3 Go de RAM alloués sur 3,8 Go et 200/200 unités CPU allouées. Éviter toute nouvelle VM sans nouvelle mesure. Ne pas augmenter les ressources VMware.
 
-Le ping 4/4 a été réussi avec le service activé. Il reste à faire un redémarrage contrôlé après cette configuration pour confirmer la persistance complète.
+## 6. Captures à ajouter par l'équipe
 
-### SSH vers Mint
+Les captures doivent être réalisées depuis le vrai laboratoire, datées, légendées et vérifiées avant publication. Le dossier local `preuves/` est ignoré par Git par défaut ; ne pas pousser des captures non expurgées.
 
-Connexion réussie depuis Windows via le bastion one-node :
-
-~~~powershell
-ssh -J mirado@192.168.137.136 mirado@10.100.100.10
-~~~
-
-## 5. Vérifications restantes
-
-- [ ] Redémarrer one-node de façon contrôlée et vérifier l'activation automatique de ens37.
-- [ ] Démarrer VM8 et vérifier que le bridge VLAN reçoit automatiquement 10.100.100.1/24.
-- [ ] Identifier et corriger la cause de suppression de virbr0.
-- [ ] Clarifier l'écart entre l'adresse NAT .12 déclarée par OpenNebula et le bail .120 observé dans Mint.
-- [ ] Refaire un test Lab-ISOLATED documenté.
-- [ ] Démontrer l'isolation entre réseaux avec des VM de test, uniquement si les ressources le permettent.
-- [ ] Ne déclarer un trunk externe VLAN que si un chemin externe transporte réellement les tags 802.1Q.
-- [ ] Capturer FireEdge, inventaire, réseaux, interfaces, pings et ressources avec date et légende.
-- [ ] Préparer le rapport et la vidéo selon la consigne de l'enseignant.
-
-## 6. Convention de preuves
-
-Captures locales à placer dans preuves/ (dossier ignoré par Git) :
-- 01-fireedge.png
-- 02-onehost.png
-- 03-datastores.png
-- 04-vnets.png
-- 05-vm-list.png
-- 06-mint-desktop.png
-- 07-nat-ping.png
-- 08-vlan-bridge.png
-- 09-vlan-ping.png
-- 10-ssh-proxyjump.png
-- 11-resource-usage.png
-- 12-systemd-vlan-services.png
-
-Pour chaque capture, noter la date, la machine et ce qu'elle démontre. Ne pas publier de secrets ou d'informations d'authentification.
+- [ ] FireEdge et inventaire des VM.
+- [ ] `onehost show`, réseaux virtuels et datastores.
+- [ ] Bureau Linux Mint et adresses IP après redémarrage.
+- [ ] Résultats ping NAT, DNS et VLAN.
+- [ ] Interfaces `ens37`, `ens37.100`, `onebr-vlan100`.
+- [ ] État des deux services systemd.
+- [ ] Session SSH ProxyJump.
+- [ ] Ressources CPU/RAM.
+- [ ] Test Lab-ISOLATED si exigé.
 
 ## 7. Règle de rédaction
 
-- **Validé** : résultat réellement observé.
-- **Configuré** : objet ou service en place, persistance complète pas encore démontrée.
-- **À finaliser** : correctif ou test restant.
+- **Validé** : résultat réellement observé et daté.
+- **Configuré** : paramètre ou objet présent, sans test complet.
+- **À compléter** : preuve ou action manquante.
 - **Non démontré** : ne pas conclure au-delà des preuves disponibles.
