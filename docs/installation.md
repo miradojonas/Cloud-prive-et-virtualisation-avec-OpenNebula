@@ -117,8 +117,10 @@ Les IDs OpenNebula sont propres à chaque installation. Les fichiers `templates/
 
 Sur one-node, deux services ont été créés et activés :
 
-- `ens37-up.service` : met l'interface secondaire `ens37` en état UP au démarrage.
+- `ens37-up.service` : met l'interface secondaire `ens37` en état UP et applique `192.168.100.10/24` au démarrage.
 - `onebr-vlan100-address.service` : vérifie périodiquement la présence du bridge `onebr-vlan100` et lui attribue `10.100.100.1/24` lorsqu'il existe.
+- `/etc/sysctl.d/99-opennebula-routing.conf` : conserve `net.ipv4.ip_forward=1` pour le routage Windows ↔ VLAN.
+- NetworkManager sur Mint conserve la route vers `192.168.100.0/24` via `10.100.100.1` ; Windows conserve la route vers `10.100.100.0/24` via `192.168.100.10` avec `route -p`.
 
 Après arrêt complet puis redémarrage du PC le 10 décembre 2026 :
 - `ens37-up.service` était `active (exited)` avec exécution réussie ;
@@ -135,7 +137,7 @@ sudo systemctl status onebr-vlan100-address.service --no-pager
 ip -4 addr show dev onebr-vlan100
 ```
 
-Ces unités sont propres à ce laboratoire et dépendent du nom de l'interface `ens37`, du VLAN 100 et du bridge OpenNebula. Les adapter dans un autre environnement. Le service d'adressage surveille le bridge en continu.
+Ces unités sont propres à ce laboratoire et dépendent du nom de l'interface `ens37`, du VLAN 100 et du bridge OpenNebula. Les adapter dans un autre environnement. Le service d'adressage surveille le bridge en continu. Les routes persistantes Windows/Mint ont été enregistrées le 10 décembre 2026 ; leur restauration après le prochain redémarrage doit encore être vérifiée. Voir [Accès Windows et persistance du routage VLAN 100](persistance-reseau.md).
 
 ## 9. Documentation officielle
 
