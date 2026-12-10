@@ -8,7 +8,7 @@
 |---:|---|---|---|---|---|
 | 0 | Lab-NAT | bridge | virbr0 | 192.168.122.0/24 | Passerelle, Internet et DNS testés depuis Mint |
 | 1 | Lab-ISOLATED | bridge | virbr1 | 192.168.123.0/24 | Configuré ; test final à documenter |
-| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 | 10.100.100.0/24 | Ping Mint ↔ bridge KVM réussi après redémarrage |
+| 2 | Lab-VLAN100 | 802.1Q | onebr-vlan100 | 10.100.100.0/24 | Ping Mint ↔ bridge et accès IP depuis Windows validés |
 
 ## 2. Lab-NAT — VNET 0
 
@@ -54,7 +54,7 @@ Paramètres OpenNebula :
 
 Sur one-node :
 - `ens33` : interface de gestion `192.168.137.136/24`. Ne pas la modifier.
-- `ens37` : seconde interface VMware Host-only, sans adresse IPv4.
+- `ens37` : seconde interface VMware VMnet1 Host-only, avec `192.168.100.10/24` pour le réseau d'accès depuis Windows.
 - `ens37.100` : sous-interface VLAN 802.1Q créée par OpenNebula.
 - `onebr-vlan100` : bridge créé dynamiquement par le pilote OpenNebula lors du déploiement de la VM.
 
@@ -89,6 +89,26 @@ ping -c 4 10.100.100.1
 
 Le test confirme la communication VM Mint ↔ bridge/nœud KVM sur VLAN 100 après redémarrage complet. Il **ne prouve pas** le transport des trames VLAN au-delà du nœud, vers un commutateur physique, une autre machine VMware ou un autre hyperviseur.
 
+### Accès depuis le PC Windows — 10 décembre 2026
+
+Le réseau VMware VMnet1 est configuré en Host-only sur `192.168.100.0/24`. L'adaptateur VMnet1 de Windows utilise `192.168.100.2`. Sur `one-node`, `ens37` utilise `192.168.100.10/24`. Le transfert IPv4 est activé (`net.ipv4.ip_forward=1`).
+
+Les tests PowerShell suivants ont réussi, chacun avec 4/4 réponses et 0 % de perte :
+
+| Destination | Rôle | Résultat |
+|---|---|---|
+| `192.168.100.10` | one-node / VMnet1 | 4/4 |
+| `10.100.100.1` | Passerelle du bridge VLAN | 4/4 |
+| `10.100.100.10` | VM Linux Mint | 4/4 |
+
+Le chemin Windows → Mint est routé par `one-node`. La route Windows `10.100.100.0/24 via 192.168.100.10` est enregistrée avec `route -p`. Sur Mint, la route `192.168.100.0/24 via 10.100.100.1` est enregistrée dans le profil NetworkManager `VLAN100`. Ces routes viennent d'être configurées comme persistantes ; leur restauration après un redémarrage ultérieur reste à vérifier.
+
+### Observation des trames 802.1Q
+
+Une capture exécutée sur `one-node` avec `sudo tcpdump -eni ens37 'vlan 100'` a affiché des trames Ethernet avec `ethertype 802.1Q (0x8100)` et `vlan 100`. Cela confirme la présence de trames taguées VLAN 100 sur `ens37`.
+
+**Limite de preuve :** aucune capture n'a été réalisée sur l'adaptateur VMnet1 de Windows (Wireshark n'était pas installé). Les pings Windows démontrent un accès IP routé, pas la réception de trames 802.1Q brutes par Windows. Le trunk jusqu'à l'adaptateur Windows reste donc non démontré.
+
 ### Connexion SSH
 
 Depuis Windows, via one-node comme bastion :
@@ -121,5 +141,6 @@ sudo -u oneadmin onevm show 8
 - [ ] Identifier et corriger la cause de suppression de `virbr0`.
 - [ ] Expliquer l'écart entre l'adresse NIC NAT `.12` dans OpenNebula et le bail DHCP `.120` dans Mint.
 - [ ] Réaliser et consigner un test Lab-ISOLATED.
-- [ ] Tester un trunk externe uniquement si un chemin réseau transporte explicitement le VLAN 100.
+- [ ] Vérifier après redémarrage la restauration des routes persistantes Windows et Mint.
+- [ ] Si requis, installer un outil de capture sur Windows et vérifier la réception des trames VLAN 100 sur VMnet1 ; les pings routés ne remplacent pas ce test.
 - [ ] Ne pas créer de VM supplémentaire sans vérifier les ressources : dernier relevé disponible, 200/200 CPU et 3 Go/3,8 Go RAM alloués.
