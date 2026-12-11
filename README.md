@@ -1,7 +1,19 @@
-# Projet Cloud privé et virtualisation avec OpenNebula 7.2
+# NEBULA LAB — Cloud privé et virtualisation avec OpenNebula 7.2
+
+![Bannière NEBULA LAB](assets/banner.svg)
+
+> **Construire. Isoler. Orchestrer.** — Laboratoire pédagogique de cloud privé IaaS.
 
 > **P03 — L2 RSI, Cloud/virtualisation — ESTI**  
 > État du laboratoire mis à jour le **10 décembre 2026**.
+
+## Identité du projet
+
+**NEBULA LAB** est le nom de marque du projet P03. Il présente le laboratoire OpenNebula avec une identité visuelle cohérente : bleu nuit, bleu électrique, cyan et indigo. La signature est **« Construire. Isoler. Orchestrer. »**
+
+- [Charte graphique et identité visuelle](docs/branding.md)
+- [Présentation de l'équipe projet](docs/equipe.md)
+- [Logo vectoriel](assets/logo.svg)
 
 ## Présentation
 
@@ -77,6 +89,9 @@ Le test valide le chemin **VM Mint ↔ bridge/nœud KVM** sur le VLAN 100. Le 10
 ```text
 .
 ├── README.md
+├── assets/
+│   ├── banner.svg
+│   └── logo.svg
 ├── LICENSE
 ├── Fiche_Veille_Technologique_P03_OpenNebula_v2.docx
 ├── docs/
