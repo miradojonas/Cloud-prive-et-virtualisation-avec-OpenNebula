@@ -133,6 +133,14 @@ Ces scripts affichent des informations système et OpenNebula ; ils ne modifient
 
 Ne jamais committer de mots de passe, clés privées, jetons, fichiers d'authentification, fichiers de configuration contenant des secrets, ISO, disques virtuels, sauvegardes ou exports de VM. Les captures destinées à la remise doivent être contrôlées et expurgées de toute donnée sensible avant publication.
 
+## Contribution à la communauté OpenNebula
+
+Une contribution documentaire a été soumise au dépôt officiel OpenNebula : [PR #1223 — Document VLAN checks for virtualized KVM nodes](https://github.com/OpenNebula/one-docs/pull/1223). Elle propose des précisions sur le transport du trafic VLAN 802.1Q lorsque le nœud KVM fonctionne dans une machine virtuelle.
+
+**État au 11 décembre 2026 :** Pull Request ouverte, en attente de revue. Elle constitue une preuve de contribution soumise, et non une contribution déjà acceptée ou fusionnée.
+
+Voir le [détail de la contribution et son suivi](docs/contribution-communautaire.md).
+
 ## Livrables restant à fournir par l'équipe
 
 Le dépôt technique est documenté, mais la clôture scolaire complète exige encore des éléments qui doivent provenir du laboratoire et de l'équipe :
