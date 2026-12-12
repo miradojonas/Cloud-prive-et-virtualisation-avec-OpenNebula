@@ -141,16 +141,3 @@ Une contribution documentaire a été soumise au dépôt officiel OpenNebula : [
 
 Voir le [détail de la contribution et son suivi](docs/contribution-communautaire.md).
 
-## Livrables restant à fournir par l'équipe
-
-Le dépôt technique est documenté, mais la clôture scolaire complète exige encore des éléments qui doivent provenir du laboratoire et de l'équipe :
-- captures d'écran réelles, datées et légendées (FireEdge, inventaire, VM Mint, réseaux, pings, services systemd, SSH et ressources) ;
-- test Lab-ISOLATED documenté ;
-- clarification de l'écart d'adressage NAT et analyse de l'incident `virbr0` ;
-- validation de la persistance des routes après le prochain redémarrage complet ;
-- test d'un trunk VLAN 802.1Q jusqu'à Windows si l'enseignant le demande et si VMware/le pilote le permettent ;
-- rapport scolaire final conforme au canevas de l'enseignant et vidéo de démonstration.
-
-## Conclusion
-
-Au 10 décembre 2026, le socle OpenNebula 7.2/KVM, la VM Linux Mint, le NAT/Internet/DNS, SSH, le VLAN 100 local et l'accès IP depuis Windows par routage ont été testés. Les trames 802.1Q VLAN 100 ont été observées sur `ens37`. Les routes ont été enregistrées pour persister, mais leur survie au prochain redémarrage reste à vérifier. Le trunk jusqu'à l'adaptateur Windows n'est pas démontré. Les captures réelles et les autres réserves sont listées dans la documentation.
