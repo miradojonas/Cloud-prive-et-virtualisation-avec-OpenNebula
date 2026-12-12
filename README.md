@@ -4,8 +4,7 @@
 
 > **Construire. Isoler. Orchestrer.** — Laboratoire pédagogique de cloud privé IaaS.
 
-> **P03 — L2 RSI, Cloud/virtualisation — ESTI**  
-> État du laboratoire mis à jour le **10 décembre 2026**.
+> **P03 — L2 RSI, Cloud/virtualisation — ESTI** 
 
 ## Identité du projet
 
